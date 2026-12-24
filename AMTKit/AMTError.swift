@@ -18,6 +18,10 @@ public enum AMTError: Error, Equatable, LocalizedError {
   case connectionLost(String)
   /// AMT closed the session before it sent a picture of this size
   case screenTooLarge(width: Int, height: Int)
+  /// AMT opens the screen and closes it again, over and over
+  case noPicture
+  /// The BIOS has no Windows Recovery to start
+  case noRecovery
   /// The certificate isn't the expected one, or is new. Nothing was sent.
   case untrusted(CertificateFingerprint)
 
@@ -40,6 +44,11 @@ public enum AMTError: Error, Equatable, LocalizedError {
     case .screenTooLarge(let width, let height):
       "The computer's screen is \(width) × \(height), which seems to be too large for its version "
         + "of AMT. Choose a lower resolution on that computer, such as 1920 × 1080."
+    case .noPicture:
+      "AMT opens the remote screen, but closes it before it sends a picture. It may not be able to "
+        + "read what this computer shows. A lower resolution, or another display output, may help."
+    case .noRecovery:
+      "This computer's BIOS hasn't told AMT where Windows Recovery is, so nothing was changed."
     case .untrusted: "The computer's certificate isn't the one you trusted."
     }
   }

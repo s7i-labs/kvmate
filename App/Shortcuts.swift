@@ -47,8 +47,10 @@ extension Library {
       if action == .shutDown, !model.status.canShutDown {
         throw AdministrationError("AMT can't ask the system on \(model.title) to shut down now.")
       }
-      do { try await model.administer { try await $0.perform(action) } } catch is CancellationError
-      {
+      let wakes = action == .on && model.status.power == .on && model.status.isAsleep
+      do {
+        try await model.administer { try await wakes ? $0.wake() : $0.perform(action) }
+      } catch is CancellationError {
         throw AdministrationError("KVMate was busy with \(model.title). Try again.")
       }
     }
@@ -67,7 +69,7 @@ struct CheckComputer: AppIntent {
   @MainActor func perform() async throws -> some ReturnsValue<String> & ProvidesDialog {
     let power = try await library.withComputer(computer.id) { model in
       await model.refresh()
-      return model.status.power.text
+      return model.status.powerText
     }
     return .result(value: power, dialog: "\(computer.name): \(power)")
   }

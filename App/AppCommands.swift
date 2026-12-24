@@ -38,6 +38,10 @@ private struct FileItems: View {
       openWindow(id: MainView.window)
       library.isFinding = true
     }
+    Button("Import from MeshCommander…", systemImage: "square.and.arrow.down") {
+      openWindow(id: MainView.window)
+      library.isImporting = true
+    }
     Button("Open Demo", systemImage: "play.desktopcomputer") {
       openWindow(id: MainView.window)
       library.showDemo()
@@ -76,6 +80,7 @@ private struct ViewItems: View {
     Button("Actual Size", systemImage: "1.magnifyingglass") { screen?.showActualSize() }
       .keyboardShortcut("1")
       .disabled(screen?.image == nil)
+    if let model, screen != nil { DisplayMenu(model: model) }
     Divider()
   }
 }
@@ -141,6 +146,29 @@ struct ViewOnlyToggle: View {
   @Bindable var screen: ScreenModel
 
   var body: some View { Toggle("View Only", systemImage: "eye", isOn: $screen.isViewOnly) }
+}
+
+/// Which of the computer's displays the remote screen shows, when there are several
+struct DisplayMenu: View {
+  let model: ComputerModel
+
+  var body: some View {
+    if let displays = model.status.displays, displays.count > 1 {
+      Menu("Display", systemImage: "display.2") {
+        Picker(
+          "Display",
+          selection: Binding(
+            get: { model.status.shownDisplay },
+            set: { new in if let new { Task { await model.showDisplay(new) } } })
+        ) {
+          ForEach(displays, id: \.self) { Text("Display \($0 + 1)").tag(Optional($0)) }
+        }
+        .pickerStyle(.inline)
+      }
+      .help("Choose which of the computer's displays to see")
+      .disabled(model.isWorking)
+    }
+  }
 }
 
 struct SelectTextToggle: View {

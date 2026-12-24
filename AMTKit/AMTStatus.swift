@@ -31,6 +31,8 @@ public enum ControlMode: Equatable, Sendable {
 /// What AMT reports. A property is nil when AMT didn't say.
 public struct AMTStatus: Equatable, Sendable {
   public var power: PowerState?
+  /// The computer counts as on, but its system saves power and shows nothing
+  public var isAsleep = false
   public var version: String?
   public var controlMode: ControlMode?
   public var hostName: String?
@@ -41,9 +43,13 @@ public struct AMTStatus: Equatable, Sendable {
   public var remoteScreen: Bool?
   /// Whether anyone has the remote screen open, this app included
   public var screenInUse: Bool?
+  /// The address of whoever has it open, when AMT says
+  public var screenUser: String?
   public var serialOverLAN: Bool?
   public var storageRedirection: Bool?
   public var canBootToSetup: Bool?
+  /// BIOS setup can also be shown as text, on the text console
+  public var canBootToTextSetup = false
   /// What it can start from once, instead of its usual choice
   public var bootDevices: [BootDevice] = []
   /// Whether AMT can ask the system to shut down or restart, instead of cutting it off
@@ -51,10 +57,14 @@ public struct AMTStatus: Equatable, Sendable {
   public var canRestart = false
   /// Minutes without input after which AMT closes the remote screen
   public var screenTimeout: Int?
-  public var activeDisplays: Int?
+  /// The numbers of the connected displays, from 0
+  public var displays: [Int]?
+  /// The one that the remote screen shows
+  public var shownDisplay: Int?
 
   public init() {}
 
+  public var activeDisplays: Int? { displays?.count }
   public var majorVersion: Int? { version?.split(separator: ".").first.flatMap { Int($0) } }
   public var screenReady: Bool { redirectionPort == true && remoteScreen == true }
   public var consoleReady: Bool { redirectionPort == true && serialOverLAN == true }
@@ -62,6 +72,8 @@ public struct AMTStatus: Equatable, Sendable {
 
 public enum BootDevice: CaseIterable, Sendable {
   case network, disk, disc
+  /// Windows' own repair tools, on the computer's disk
+  case recovery
 
   /// What AMT_BootCapabilities calls it
   var capability: String {
@@ -69,26 +81,31 @@ public enum BootDevice: CaseIterable, Sendable {
     case .network: "ForcePXEBoot"
     case .disk: "ForceHardDriveBoot"
     case .disc: "ForceCDorDVDBoot"
+    case .recovery: "ForceWinREBoot"
     }
   }
 
-  /// The InstanceID of its CIM_BootSourceSetting
-  var source: String {
+  /// The InstanceID of its CIM_BootSourceSetting. Nil when each computer has its own.
+  var source: String? {
     switch self {
     case .network: "Intel(r) AMT: Force PXE Boot"
     case .disk: "Intel(r) AMT: Force Hard-drive Boot"
     case .disc: "Intel(r) AMT: Force CD/DVD Boot"
+    case .recovery: nil
     }
   }
 }
 
 public enum PowerAction: Hashable, Sendable {
   case on, shutDown, restart, forceOff, forceRestart, onIntoSetup, restartIntoSetup
+  /// On the text console instead of the remote screen
+  case onIntoTextSetup, restartIntoTextSetup
   case onFrom(BootDevice)
   case restartFrom(BootDevice)
 
   var turnsOff: Bool { self == .forceOff || self == .shutDown }
-  var intoSetup: Bool { self == .onIntoSetup || self == .restartIntoSetup }
+  var intoSetup: Bool { self == .onIntoSetup || self == .restartIntoSetup || asText }
+  var asText: Bool { self == .onIntoTextSetup || self == .restartIntoTextSetup }
 
   public var device: BootDevice? {
     switch self {
@@ -100,9 +117,9 @@ public enum PowerAction: Hashable, Sendable {
   /// CIM_PowerManagementService.RequestPowerStateChange
   var requestedState: Int {
     switch self {
-    case .on, .onIntoSetup, .onFrom: 2
+    case .on, .onIntoSetup, .onIntoTextSetup, .onFrom: 2
     case .forceOff: 8
-    case .forceRestart, .restartIntoSetup, .restartFrom: 10
+    case .forceRestart, .restartIntoSetup, .restartIntoTextSetup, .restartFrom: 10
     case .shutDown: 12
     case .restart: 14
     }

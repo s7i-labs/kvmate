@@ -102,7 +102,7 @@ struct ScreenSession {
     case .serverInit:
       let width = try reader.u16()
       let height = try reader.u16()
-      try reader.skip(16)
+      let announced = PixelFormat(announced: try reader.read(16))
       try reader.skip(try length(&reader))
       try resize(width, height)
       resized = false
@@ -110,7 +110,7 @@ struct ScreenSession {
       output.send += [2, 0, 0, 4]
       for encoding in [16, 0, 1092, Self.desktopSize] { output.send.append(u32: encoding) }
       if controlsCompression { output.send += Self.compressionOn }
-      output.send += chooseFormat() + refresh(everything: true)
+      output.send += chooseFormat(from: announced) + refresh(everything: true)
       output.ready = true
       state = .message
     case .message:
@@ -148,7 +148,7 @@ struct ScreenSession {
     }
     output.updated = true
     // AMT only answers requests, so nothing in the old format is still on its way
-    if resized { output.send += chooseFormat() }
+    if resized { output.send += chooseFormat(from: format) }
     output.send += refresh(everything: resized)
     resized = false
     state = .message
@@ -174,14 +174,13 @@ struct ScreenSession {
     hasPicture = false
   }
 
-  /// The best colours that AMT can hold at this size, and the message if they are new
-  private mutating func chooseFormat() -> [UInt8] {
-    let best =
+  /// Takes the best colours that AMT can hold at this size. The message is only for a change,
+  /// since some versions of AMT don't take it well when nothing changes.
+  private mutating func chooseFormat(from current: PixelFormat?) -> [UInt8] {
+    format =
       framebuffer.width * framebuffer.height * PixelFormat.full.bytes <= pictureLimit
       ? PixelFormat.full : .reduced
-    guard best != format else { return [] }
-    format = best
-    return best.message
+    return format == current ? [] : format.message
   }
 
   // MARK: Tiles

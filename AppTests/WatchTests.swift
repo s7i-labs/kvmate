@@ -49,15 +49,21 @@ final class WatchTests: XCTestCase {
     status.redirectionPort = true
     status.remoteScreen = true
     status.controlMode = .admin
-    status.activeDisplays = 1
+    status.displays = [0]
     func titles(isStale: Bool = false, black: Bool? = nil) -> [String] {
       Finding.check(status, isStale: isStale, lastPictureWasBlack: black).map(\.title)
     }
     XCTAssertEqual(titles(black: false), [])
     XCTAssertEqual(titles(black: true), [Finding.noDisplay.title])
     XCTAssertEqual(titles(isStale: true, black: true), ["AMT isn't answering"])
-    status.activeDisplays = 0
+    status.displays = []
     XCTAssertEqual(titles(), [Finding.noDisplay.title])
+    status.isAsleep = true
+    XCTAssertEqual(titles(black: true), ["The computer is asleep"])
+    XCTAssertEqual(status.powerText, "Asleep")
+    let more = Finding.check(
+      status, isStale: false, lastPictureWasBlack: nil, answersWhenOff: false, screenIsTaken: true)
+    XCTAssertEqual(more.count, 3)
     status.power = .off
     XCTAssertEqual(titles(black: true), [], "It's black because it's off")
     status.remoteScreen = false
@@ -68,7 +74,8 @@ final class WatchTests: XCTestCase {
   func testPowerQuestionsNameTheComputer() {
     let actions: [PowerAction] = [
       .on, .shutDown, .restart, .forceOff, .forceRestart, .onIntoSetup, .restartIntoSetup,
-      .onFrom(.disk), .restartFrom(.network),
+      .onIntoTextSetup, .restartIntoTextSetup, .onFrom(.disk), .restartFrom(.network),
+      .restartFrom(.recovery),
     ]
     for action in actions { XCTAssertTrue(action.question(about: "“nas”").contains("“nas”")) }
   }

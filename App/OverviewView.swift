@@ -44,7 +44,7 @@ struct OverviewView: View {
           VStack(alignment: .leading, spacing: 8) {
             HStack {
               Circle().fill(status.power == .on ? .green : .secondary).frame(width: 9)
-              Text("Power: \(status.power.text)").font(.headline)
+              Text("Power: \(status.powerText)").font(.headline)
               if model.isWorking { ProgressView().controlSize(.small) }
             }
             if !model.computer.isDemo {
@@ -75,6 +75,9 @@ struct OverviewView: View {
             Spacer()
             if finding.canTurnOnScreen {
               Button("Turn On…") { turningOn = .screen }.disabled(model.isWorking)
+            }
+            if finding.canWake {
+              Button("Wake") { Task { await model.wake() } }.disabled(model.isWorking)
             }
           }
         }

@@ -73,7 +73,7 @@ final class DetailsTests: XCTestCase {
 
   func testStartsOnceFromTheNetwork() async throws {
     let status = try await client().status()
-    XCTAssertEqual(status.bootDevices, [.network, .disk], "Offers what AMT can't do")
+    XCTAssertEqual(status.bootDevices, [.network, .disk, .recovery], "Offers what AMT can't do")
     amt.withState { $0.objects["AMT_BootSettingData"]?.append(("UseSOL", "true")) }
     try await client().perform(.restartFrom(.network))
     XCTAssertEqual(

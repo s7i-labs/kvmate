@@ -3,6 +3,10 @@ public protocol Management: AnyObject, Sendable {
   func status() async throws -> AMTStatus
   func network() async throws -> NetworkLink
   func perform(_ action: PowerAction) async throws
+  func wake() async throws
+  func answersWhenOff() async throws -> Bool?
+  /// Which display the remote screen shows. AMT keeps it.
+  func showDisplay(_ number: Int) async throws
   func enableRemoteScreen() async throws
   func enableConsole() async throws
   func hardware() async throws -> Hardware

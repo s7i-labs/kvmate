@@ -5,6 +5,8 @@ import SwiftUI
 struct PowerMenu: View {
   let model: ComputerModel
   @Binding var asking: PowerAction?
+  /// Offers BIOS setup as text
+  var inConsole = false
 
   /// The gentle ones first, and only when AMT offers them
   private var gentle: [PowerAction] {
@@ -14,10 +16,13 @@ struct PowerMenu: View {
   }
 
   private var actions: [PowerAction] {
-    let setup = model.status.canBootToSetup == true
+    let setup = inConsole ? model.status.canBootToTextSetup : model.status.canBootToSetup == true
     return switch model.status.power {
-    case .on: [.forceRestart] + (setup ? [.restartIntoSetup] : []) + [.forceOff]
-    case .off, .hibernating: [.on] + (setup ? [.onIntoSetup] : [])
+    case .on:
+      [.forceRestart] + (setup ? [inConsole ? .restartIntoTextSetup : .restartIntoSetup] : []) + [
+        .forceOff
+      ]
+    case .off, .hibernating: [.on] + (setup ? [inConsole ? .onIntoTextSetup : .onIntoSetup] : [])
     default: [.on, .forceRestart, .forceOff]
     }
   }
@@ -33,6 +38,11 @@ struct PowerMenu: View {
 
   var body: some View {
     Menu("Power", systemImage: "power") {
+      if model.status.power == .on, model.status.isAsleep {
+        // Nothing is lost, so it doesn't ask
+        Button("Wake") { Task { await model.wake() } }
+        Divider()
+      }
       ForEach(gentle, id: \.self, content: button)
       if !gentle.isEmpty { Divider() }
       ForEach(actions, id: \.self, content: button)
@@ -76,6 +86,9 @@ private struct PowerConfirmation: ViewModifier {
           if action.wantsScreen, model.problem == nil, model.status.screenReady {
             openWindow(id: ScreenWindow.id, value: model.id)
           }
+          if action.wantsConsole, model.problem == nil, model.status.consoleReady {
+            openWindow(id: ConsoleWindow.id, value: model.id)
+          }
         }
       }
       Button("Cancel", role: .cancel) {}
@@ -95,6 +108,8 @@ extension PowerAction {
     case .forceRestart: "Force Restart"
     case .onIntoSetup: "Power On into BIOS Setup"
     case .restartIntoSetup: "Restart into BIOS Setup"
+    case .onIntoTextSetup: "Power On into BIOS Setup as Text"
+    case .restartIntoTextSetup: "Restart into BIOS Setup as Text"
     case .onFrom(let device): "Power On from \(device.phrase)"
     case .restartFrom(let device): "Force Restart from \(device.phrase)"
     }
@@ -107,8 +122,8 @@ extension PowerAction {
     case .restart: "Restart \(name)?"
     case .forceOff: "Force off \(name)?"
     case .forceRestart: "Force \(name) to restart?"
-    case .onIntoSetup: "Turn on \(name) into BIOS setup?"
-    case .restartIntoSetup: "Force \(name) to restart into BIOS setup?"
+    case .onIntoSetup, .onIntoTextSetup: "Turn on \(name) into BIOS setup?"
+    case .restartIntoSetup, .restartIntoTextSetup: "Force \(name) to restart into BIOS setup?"
     case .onFrom(let device): "Turn on \(name) from \(device.name)?"
     case .restartFrom(let device): "Force \(name) to restart from \(device.name)?"
     }
@@ -122,9 +137,11 @@ extension PowerAction {
     }
   }
 
+  var wantsConsole: Bool { self == .onIntoTextSetup || self == .restartIntoTextSetup }
+
   var interrupts: Bool {
     switch self {
-    case .on, .onIntoSetup, .onFrom: false
+    case .on, .onIntoSetup, .onIntoTextSetup, .onFrom: false
     default: true
     }
   }
@@ -134,6 +151,9 @@ extension PowerAction {
       "The computer stops at once, without shutting down first. Everything running on it is cut "
       + "off, and unsaved data is lost."
     let waits = "It then waits in BIOS setup, and nothing else runs on it until you leave it."
+    let asText =
+      "Its BIOS is asked to show setup on the text console. Some can't, and then show it only on "
+      + "the computer's display."
     let asks =
       "AMT asks the system to do this properly, so it can save its work first. It may take a few "
       + "minutes, and a system that is stuck may not answer."
@@ -149,6 +169,9 @@ extension PowerAction {
     case .forceRestart: "This is like pressing a reset button. \(stops)"
     case .onIntoSetup: "This is like pressing the power button. \(waits)"
     case .restartIntoSetup: "This is like pressing a reset button. \(stops) \(waits)"
+    case .onIntoTextSetup: "This is like pressing the power button. \(waits) \(asText)"
+    case .restartIntoTextSetup:
+      "This is like pressing a reset button. \(stops) \(waits)\n\n\(asText)"
     case .onFrom(let device): "This is like pressing the power button. \(once(device))"
     case .restartFrom(let device):
       "This is like pressing a reset button. \(stops)\n\n\(once(device))"
@@ -162,6 +185,7 @@ extension BootDevice {
     case .network: "Network"
     case .disk: "Its Own Disk"
     case .disc: "CD or DVD"
+    case .recovery: "Windows Recovery"
     }
   }
 
@@ -170,6 +194,7 @@ extension BootDevice {
     case .network: "the Network"
     case .disk: "Its Own Disk"
     case .disc: "a CD or DVD"
+    case .recovery: "Windows Recovery"
     }
   }
 
@@ -178,6 +203,7 @@ extension BootDevice {
     case .network: "the network"
     case .disk: "its own disk"
     case .disc: "a CD or DVD"
+    case .recovery: "Windows Recovery"
     }
   }
 
@@ -188,6 +214,9 @@ extension BootDevice {
         + "computer, such as by installing itself."
     case .disk: "Its BIOS picks which disk, if there are several."
     case .disc: "The disc has to be in the computer's own drive."
+    case .recovery:
+      "These are the repair tools of the Windows on it. If its disk is encrypted, they ask for the "
+        + "BitLocker recovery key."
     }
   }
 }

@@ -15,13 +15,16 @@ final class ConsoleModel {
   typealias Connect = (@escaping @Sendable (ConsoleConnection.Event) -> Void) -> any RemoteConsole
   private var connect: Connect?
   private var connection: (any RemoteConsole)?
+  private var needsConsent = false
   private var attempt = 0
   private var retry: Task<Void, Never>?
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
 
-  func start(connect: @escaping Connect) {
+  /// - Parameter needsConsent: every session needs a new code from the computer
+  func start(needsConsent: Bool = false, connect: @escaping Connect) {
     stop()
+    self.needsConsent = needsConsent
     terminal = Terminal()
     isSilent = true
     self.connect = connect
@@ -79,6 +82,10 @@ final class ConsoleModel {
       connection = nil
       guard error.isWorthRetrying else {
         phase = .failed(error.localizedDescription)
+        return
+      }
+      if needsConsent {
+        phase = .failed(SessionPhase.newCode)
         return
       }
       attempt += 1

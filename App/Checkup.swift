@@ -6,12 +6,18 @@ struct Finding: Equatable, Identifiable {
   let advice: String
   /// The app can put it right, after asking
   var canTurnOnScreen = false
+  var canWake = false
   var id: String { title }
 }
 
 extension Finding {
   /// - Parameter lastPictureWasBlack: nil when no picture was seen yet
-  static func check(_ status: AMTStatus, isStale: Bool, lastPictureWasBlack: Bool?) -> [Finding] {
+  /// - Parameter answersWhenOff: nil when AMT didn't say
+  /// - Parameter screenIsTaken: someone else has it open
+  static func check(
+    _ status: AMTStatus, isStale: Bool, lastPictureWasBlack: Bool?, answersWhenOff: Bool? = nil,
+    screenIsTaken: Bool = false
+  ) -> [Finding] {
     if isStale {
       return [
         Finding(
@@ -41,8 +47,28 @@ extension Finding {
             + (status.controlMode == .client
               ? " AMT always asks for that in Client Control Mode." : "")))
     }
-    if status.power == .on, status.activeDisplays == 0 || lastPictureWasBlack == true {
+    if screenIsTaken {
+      findings.append(
+        Finding(
+          title: "The remote screen is open somewhere else",
+          advice: (status.screenUser.map { "It's open at \($0). " } ?? "")
+            + "AMT shows it in one place at a time."))
+    }
+    if status.power == .on, status.isAsleep {
+      findings.append(
+        Finding(
+          title: "The computer is asleep",
+          advice: "Its remote screen may be black until it wakes.", canWake: true))
+    } else if status.power == .on, status.activeDisplays == 0 || lastPictureWasBlack == true {
       findings.append(.noDisplay)
+    }
+    if answersWhenOff == false {
+      findings.append(
+        Finding(
+          title: "AMT may not answer while the computer is off",
+          advice:
+            "You then couldn't turn it on from here. In AMT's own menu at the computer (MEBx), "
+            + "choose the line with S4-5 under Power Control."))
     }
     return findings
   }
@@ -55,6 +81,8 @@ extension Finding {
 
 extension ComputerModel {
   var findings: [Finding] {
-    Finding.check(status, isStale: isStale, lastPictureWasBlack: screen.seen?.isBlack)
+    Finding.check(
+      status, isStale: isStale, lastPictureWasBlack: screen.seen?.isBlack,
+      answersWhenOff: answersWhenOff, screenIsTaken: screenIsTaken)
   }
 }

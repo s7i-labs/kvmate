@@ -180,12 +180,16 @@ public final class FakeAMT: @unchecked Sendable {
       ("ListenerEnabled", "true"),
     ],
     "CIM_KVMRedirectionSAP": [("EnabledState", "6"), ("RequestedState", "2")],
-    "IPS_KVMRedirectionSettingData": [("SessionTimeout", "3")],
+    "IPS_KVMRedirectionSettingData": [("DefaultScreen", "0"), ("SessionTimeout", "3")],
+    "IPS_PowerManagementService": [
+      ("Name", "Intel(r) AMT Power Management Service"), ("OSPowerSavingState", "2"),
+    ],
     "IPS_ScreenSettingData": [("IsActive", "true"), ("IsActive", "true"), ("IsActive", "false")],
     "AMT_EthernetPortSettings": [
       ("DHCPEnabled", "true"), ("DefaultGateway", "192.168.1.1"),
       ("InstanceID", "Intel(r) AMT Ethernet Port Settings 0"), ("IPAddress", "192.168.1.20"),
-      ("IpSyncEnabled", "true"), ("LinkIsUp", "true"), ("MACAddress", "02-00-00-00-00-01"),
+      ("IpSyncEnabled", "true"), ("LinkIsUp", "true"), ("LinkPolicy", "1"),
+      ("LinkPolicy", "14"), ("MACAddress", "02-00-00-00-00-01"),
       ("PrimaryDNS", "192.168.1.1"),
       ("SharedStaticIp", "false"), ("SubnetMask", "255.255.255.0"),
     ],
@@ -193,7 +197,7 @@ public final class FakeAMT: @unchecked Sendable {
     "CIM_EthernetPort": [("Speed", "2500000000")],
     "AMT_BootCapabilities": [
       ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("ForceHardDriveBoot", "true"),
-      ("ForceCDorDVDBoot", "false"),
+      ("ForceCDorDVDBoot", "false"), ("ForceWinREBoot", "true"), ("SOL", "true"),
     ],
     "CIM_Chassis": [
       ("Manufacturer", "Fake Computers"), ("Model", "Fake 800 G9"), ("SerialNumber", "FAKE0001"),
@@ -207,8 +211,25 @@ public final class FakeAMT: @unchecked Sendable {
     "AMT_BootSettingData": [
       ("BIOSLastStatus", "2"), ("BIOSSetup", "false"), ("BootMediaIndex", "0"),
       ("ElementName", "Intel(r) AMT Boot Configuration Settings"), ("UseIDER", "true"),
+      ("UefiBootNumberOfParams", "0"), ("UefiBootParametersArray", ""),
     ],
   ]
+
+  public static let recoveryPath = "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
+
+  /// Says which power scheme is in use, as a reference to it
+  public static func powerScheme(_ id: String, _ isCurrent: String) -> [(String, String)] {
+    [
+      ("IsCurrent", isCurrent),
+      (
+        "SettingData",
+        "<b:Address>default</b:Address><b:ReferenceParameters><c:ResourceURI>"
+          + "http://intel.com/wbem/wscim/1/amt-schema/1/AMT_SystemPowerScheme</c:ResourceURI>"
+          + "<c:SelectorSet><c:Selector Name=\"SchemeGUID\">\(id)</c:Selector></c:SelectorSet>"
+          + "</b:ReferenceParameters>"
+      ),
+    ]
+  }
 
   static let defaultLists: [String: [[(String, String)]]] = [
     "CIM_WiFiEndpointSettings": [
@@ -220,6 +241,18 @@ public final class FakeAMT: @unchecked Sendable {
         ("AuthenticationMethod", "6"), ("ElementName", "Office"),
         ("InstanceID", "Intel(r) AMT:WiFi Endpoint Settings Office"), ("Priority", "1"),
         ("SSID", "Office"),
+      ],
+    ],
+    "AMT_SystemPowerScheme": [
+      [("Description", "Desktop: ON in S0"), ("SchemeGUID", "scheme-1")],
+      [("Description", "Desktop: ON in S0, ME Wake in S3, S4-5"), ("SchemeGUID", "scheme-2")],
+    ],
+    "CIM_ElementSettingData": [powerScheme("scheme-1", "2"), powerScheme("scheme-2", "1")],
+    "CIM_BootSourceSetting": [
+      [("InstanceID", "Intel(r) AMT: Force PXE Boot")],
+      [
+        ("BIOSBootString", "WinRe"), ("BootString", recoveryPath),
+        ("InstanceID", "Intel(r) AMT: Force OCR UEFI Boot Option 1"),
       ],
     ],
     "CIM_SystemPackaging": [[("PlatformGUID", "46414B45000000000000000000000001")]],
@@ -345,6 +378,10 @@ public final class FakeAMT: @unchecked Sendable {
         var result = state.failures[String(action)] ?? 0
         var output = ""
         switch action {
+        case "RequestOSPowerSavingStateChange":
+          let new = message.firstMatch(of: /OSPowerSavingState>(\d)</)?.1 ?? "?"
+          state.calls.append("saving \(new)")
+          set("OSPowerSavingState", String(new))
         case "StartOptIn": set("OptInState", "2")
         case "CancelOptIn": set("OptInState", "0")
         case "SendOptInCode":

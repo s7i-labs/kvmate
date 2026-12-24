@@ -1,4 +1,4 @@
-/// How AMT sends colours. It always starts with `full`.
+/// How AMT sends colours
 enum PixelFormat {
   /// 16 bits for each pixel, RGB565
   case full
@@ -9,6 +9,20 @@ enum PixelFormat {
 
   func read(_ reader: inout ByteReader) throws -> UInt32 {
     self == .full ? Framebuffer.color(try reader.u16le()) : Framebuffer.color(try reader.u8())
+  }
+
+  /// The one that AMT announces as a session starts, or nil when it's neither
+  init?(announced bytes: [UInt8]) {
+    // The second byte is the depth, which viewers and servers count differently. The last three
+    // are padding.
+    func layout(_ bytes: [UInt8]) -> ArraySlice<UInt8> {
+      bytes.prefix(1) + bytes.dropFirst(2).prefix(11)
+    }
+    let known = [Self.full, .reduced].first {
+      layout(Array($0.message.dropFirst(4))) == layout(bytes)
+    }
+    guard let known else { return nil }
+    self = known
   }
 
   /// SetPixelFormat

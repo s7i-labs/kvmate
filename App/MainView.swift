@@ -21,6 +21,7 @@ struct MainView: View {
           Menu("Add", systemImage: "plus") {
             Button("New Computer") { library.add() }
             Button("Find Computers…") { library.isFinding = true }
+            Button("Import from MeshCommander…") { library.isImporting = true }
           }
           // With its arrow it doesn't fit above the sidebar
           .menuIndicator(.hidden)
@@ -45,6 +46,19 @@ struct MainView: View {
       }
     }
     .sheet(isPresented: $library.isFinding) { FindView(library: library) }
+    .fileImporter(
+      isPresented: $library.isImporting, allowedContentTypes: [.json, .commaSeparatedText]
+    ) { library.importList($0) }
+    .alert(
+      "Import from MeshCommander",
+      isPresented: Binding(
+        get: { library.importNote != nil }, set: { if !$0 { library.importNote = nil } }),
+      presenting: library.importNote
+    ) { _ in
+      Button("OK") {}
+    } message: {
+      Text($0)
+    }
     .alert(
       "Remove “\(library.removing?.title ?? "")”?",
       isPresented: Binding(
@@ -127,7 +141,7 @@ extension ComputerModel {
     return switch phase {
     case .signedOut: nil
     case .connecting: "Connecting…"
-    case .connected: isStale ? "Not answering" : "Power: \(status.power.text)"
+    case .connected: isStale ? "Not answering" : "Power: \(status.powerText)"
     }
   }
 }
@@ -384,6 +398,11 @@ extension View {
 extension Bool? {
   func text(yes: String, no: String) -> String { map { $0 ? yes : no } ?? "Unknown" }
   var onOff: String { text(yes: "On", no: "Off") }
+}
+
+extension AMTStatus {
+  /// AMT calls a sleeping system on when it uses the newer kind of sleep
+  var powerText: String { power == .on && isAsleep ? "Asleep" : power.text }
 }
 
 extension PowerState? {

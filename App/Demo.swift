@@ -45,7 +45,9 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.bootDevices = [.network, .disk]
     status.canShutDown = true
     status.canRestart = true
-    status.activeDisplays = 1
+    status.canBootToTextSetup = true
+    status.displays = [0]
+    status.shownDisplay = 0
     return status
   }
 
@@ -56,11 +58,17 @@ final class DemoComputer: Management, @unchecked Sendable {
   func perform(_ action: PowerAction) async throws {
     let open = lock.withLock {
       power = action == .forceOff || action == .shutDown ? .off : .on
-      showing = action == .onIntoSetup || action == .restartIntoSetup ? .setup : .console
+      showing =
+        [.onIntoSetup, .restartIntoSetup, .onIntoTextSetup, .restartIntoTextSetup].contains(action)
+        ? .setup : .console
       return sessions
     }
     for session in open { session.drop() }
   }
+
+  func wake() async throws {}
+  func answersWhenOff() async throws -> Bool? { true }
+  func showDisplay(_ number: Int) async throws {}
 
   func enableRemoteScreen() async throws { lock.withLock { features.formUnion([.screen, .port]) } }
   func enableConsole() async throws { lock.withLock { features.formUnion([.console, .port]) } }
@@ -170,6 +178,9 @@ final class DemoConsole: RemoteConsole, DemoSession, @unchecked Sendable {
       computer.attach(self)
       isOpen = true
       onEvent(.connected)
+      if computer.current == .setup {
+        return show("BIOS Setup (demo)\r\n\r\nUse the Power menu to restart.\r\n")
+      }
       show("Welcome to the demo. This computer isn't real.\r\nType something.\r\n\r\n")
       show(Self.prompt)
     }
@@ -194,7 +205,7 @@ final class DemoConsole: RemoteConsole, DemoSession, @unchecked Sendable {
   func send(_ bytes: [UInt8]) {
     queue.async { [self] in
       // Arrow keys and the like do nothing here
-      guard isOpen, bytes.first != 0x1B else { return }
+      guard isOpen, bytes.first != 0x1B, computer.current == .console else { return }
       for character in String(decoding: bytes, as: UTF8.self) {
         switch character {
         case "\r":

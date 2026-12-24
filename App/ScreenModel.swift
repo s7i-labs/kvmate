@@ -40,7 +40,12 @@ final class ScreenModel {
   private var connect: Connect?
   private var connection: (any RemoteScreen)?
   private var hasSeveralDisplays = false
+  private var needsConsent = false
   private var attempt = 0
+  /// Connections in a row that ended before a picture came
+  private var pictureless = 0
+  private static let mostPictureless = 8
+  @ObservationIgnored var pause: (_ attempt: Int) -> Duration = { .seconds(min(1 + $0, 5)) }
   private var retry: Task<Void, Never>?
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
@@ -49,8 +54,12 @@ final class ScreenModel {
 
   var acceptsInput: Bool { phase == .live && !isViewOnly && still == nil }
 
-  func start(hasSeveralDisplays: Bool, connect: @escaping Connect) {
+  /// - Parameter needsConsent: every session needs a new code from the computer
+  func start(
+    hasSeveralDisplays: Bool, needsConsent: Bool = false, connect: @escaping Connect
+  ) {
     stop()
+    self.needsConsent = needsConsent
     self.hasSeveralDisplays = hasSeveralDisplays
     self.connect = connect
     phase = .connecting
@@ -68,6 +77,7 @@ final class ScreenModel {
     textToType = nil
     generation += 1
     attempt = 0
+    pictureless = 0
     image = nil
     frame = nil
     showsDisplayHint = false
@@ -114,10 +124,11 @@ final class ScreenModel {
   private func handle(_ event: ScreenConnection.Event) {
     switch event {
     case .connected:
-      attempt = 0
+      pictureless += 1
       phase = .live
       showsDisplayHint = hasSeveralDisplays
     case .frame(let frame):
+      (attempt, pictureless) = (0, 0)
       self.frame = frame
       image = frame.image
       noticeBlack(frame.isBlack)
@@ -132,10 +143,18 @@ final class ScreenModel {
         phase = .failed(error.localizedDescription)
         return
       }
+      guard pictureless < Self.mostPictureless else {
+        phase = .failed(AMTError.noPicture.localizedDescription)
+        return
+      }
+      if needsConsent {
+        phase = .failed(SessionPhase.newCode)
+        return
+      }
       attempt += 1
       phase = .reconnecting(reason: error.localizedDescription, attempt: attempt)
       retry = Task {
-        try? await Task.sleep(for: .seconds(min(1 + attempt, 5)))
+        try? await Task.sleep(for: pause(attempt))
         if !Task.isCancelled { open() }
       }
     }

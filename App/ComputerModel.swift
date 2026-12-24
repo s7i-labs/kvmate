@@ -46,6 +46,12 @@ final class ComputerModel: Identifiable {
   var isWorking = false
   private(set) var isStale = false
   private(set) var security = ConnectionSecurity.plain
+  /// Whether AMT stays reachable while the computer is off. Nil when it's not known.
+  private(set) var answersWhenOff: Bool?
+  /// How often in a row the screen was open, but not here. AMT takes a moment to notice that this
+  /// app closed it.
+  private var timesTaken = 0
+  var screenIsTaken: Bool { timesTaken > 1 }
   private(set) var consent: Consent?
   /// What opens once consent is given
   private(set) var consentPurpose = SessionPurpose.screen
@@ -201,6 +207,7 @@ final class ComputerModel: Identifiable {
         phase = .connected
         savePassword()
         keepRefreshing()
+        lookAtPowerSettings(of: client)
       } catch AMTError.untrusted(let fingerprint) {
         phase = .signedOut
         question =
@@ -284,6 +291,8 @@ final class ComputerModel: Identifiable {
     screen.stop()
     console.stop()
     consent = nil
+    answersWhenOff = nil
+    timesTaken = 0
     hardware = nil
     events = nil
     securityLog = nil
@@ -338,6 +347,7 @@ final class ComputerModel: Identifiable {
       guard client === self.client else { return }
       self.status = status
       isStale = false
+      timesTaken = status.screenInUse == true && screen.phase == .idle ? timesTaken + 1 : 0
       watch.answered(status.power, isOwnDoing: isOwnDoing).forEach(onNews)
     } catch {
       guard client === self.client, !(error is CancellationError) else { return }
@@ -353,6 +363,20 @@ final class ComputerModel: Identifiable {
   }
 
   func network() async -> NetworkLink? { try? await client?.network() }
+
+  /// It takes a few requests and rarely changes, so once for each connection
+  private func lookAtPowerSettings(of client: any Management) {
+    Task {
+      let answer = try? await client.answersWhenOff()
+      if client === self.client { answersWhenOff = answer }
+    }
+  }
+
+  func wake() async { await change { try await $0.wake() } }
+
+  func showDisplay(_ number: Int) async {
+    await change { try await $0.showDisplay(number) }
+  }
 
   func perform(_ action: PowerAction) async {
     await change { try await $0.perform(action) }
@@ -462,7 +486,10 @@ final class ComputerModel: Identifiable {
     let (host, security, ports) = (host, security, ports)
     let controlsCompression = (status.majorVersion ?? 0) >= 16
     let pictureLimit = PictureLimit.of(version: status.version)
-    screen.start(hasSeveralDisplays: (status.activeDisplays ?? 0) > 1) { onEvent in
+    screen.start(
+      hasSeveralDisplays: (status.activeDisplays ?? 0) > 1,
+      needsConsent: status.consentRequired == true
+    ) { onEvent in
       if let demo { return DemoScreen(computer: demo, onEvent: onEvent) }
       return ScreenConnection(
         host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
@@ -476,7 +503,7 @@ final class ComputerModel: Identifiable {
     guard let credentials, let client else { return }
     let demo = client as? DemoComputer
     let (host, security, ports) = (host, security, ports)
-    console.start { onEvent in
+    console.start(needsConsent: status.consentRequiredForAll) { onEvent in
       if let demo { return DemoConsole(computer: demo, onEvent: onEvent) }
       return ConsoleConnection(
         host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,

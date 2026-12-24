@@ -1,5 +1,6 @@
 import AMTKit
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// Draws the remote screen, scaled to fit, and sends it the keyboard and the mouse
@@ -11,6 +12,14 @@ struct ScreenView: NSViewRepresentable {
   func updateNSView(_ view: RemoteScreenView, context: Context) {
     view.show(screen.image)
     if !screen.acceptsInput { view.releaseEverything() }
+  }
+}
+
+extension NSEvent {
+  /// An ISO keyboard, which has a key between the left Shift and Z
+  fileprivate var isFromEuropeanKeyboard: Bool {
+    let kind = cgEvent?.getIntegerValueField(.keyboardEventKeyboardType) ?? 0
+    return Int(KBGetLayoutType(Int16(truncatingIfNeeded: kind))) == kKeyboardISO
   }
 }
 
@@ -82,7 +91,9 @@ final class RemoteScreenView: NSView, NSMenuItemValidation {
     guard !event.modifierFlags.contains(.command) else { return super.keyDown(with: event) }
     guard screen.acceptsInput,
       let key = keysDown[event.keyCode]
-        ?? Key.from(macKeyCode: event.keyCode, shift: event.modifierFlags.contains(.shift))
+        ?? Key.from(
+          macKeyCode: event.keyCode, shift: event.modifierFlags.contains(.shift),
+          isEuropean: event.isFromEuropeanKeyboard)
     else { return }
     keysDown[event.keyCode] = key
     screen.send(key: key, down: true)

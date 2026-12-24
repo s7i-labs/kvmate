@@ -12,6 +12,10 @@ final class Library {
   var removing: ComputerModel?
   /// The search for computers is on screen
   var isFinding = false
+  /// The choice of a file is on screen
+  var isImporting = false
+  /// What came of an import
+  var importNote: String?
 
   /// Opens a window, for what isn't a view: a window's ID, and which computer it shows
   @ObservationIgnored var openWindow: ((String, Computer.ID?) -> Void)?
@@ -79,6 +83,36 @@ final class Library {
       add()
       self[selection]?.host = address
     }
+  }
+
+  func importList(_ file: Result<URL, any Error>) {
+    do {
+      let url = try file.get()
+      let isScoped = url.startAccessingSecurityScopedResource()
+      defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+      let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+      guard size <= ComputerImport.largestFile else {
+        throw ComputerImport.Problem("This file is too large to be a list of computers.")
+      }
+      let all = try ComputerImport.read(try Data(contentsOf: url))
+      let new = all.filter { computer(at: $0.host) == nil }
+      add(new)
+      importNote =
+        new.isEmpty
+        ? "All of its computers are already here."
+        : "Added \(new.count == 1 ? "1 computer" : "\(new.count) computers"). Passwords aren't "
+          + "imported: enter each one when you connect."
+    } catch {
+      importNote = error.localizedDescription
+    }
+  }
+
+  func add(_ new: [Computer]) {
+    guard let first = new.first else { return }
+    computers.removeAll { $0.computer.host.isEmpty && $0.host.isEmpty && $0.password.isEmpty }
+    for computer in new { append(computer) }
+    changed(from: first)
+    selection = first.id
   }
 
   func showDemo() {

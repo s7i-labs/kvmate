@@ -8,6 +8,10 @@ enum SessionPhase: Equatable {
   case live
   case reconnecting(reason: String, attempt: Int)
   case failed(String)
+
+  /// Trying by itself would put codes on the computer's display while nobody expects them
+  static let newCode =
+    "The connection closed. Opening it again needs a new code from the computer's display."
 }
 
 /// The two things that open in a window of their own
@@ -64,10 +68,18 @@ struct SessionOverlay: View {
     case .reconnecting(let reason, let attempt):
       message(
         "Reconnecting…",
-        "\(reason)\nThis is normal while the computer restarts. Attempt \(attempt).", isBusy: true)
+        "\(reason)\(whoElse(reason))\nThis is normal while the computer restarts. Attempt \(attempt).",
+        isBusy: true)
     case .failed(let reason):
       message("The \(name) isn't available", reason) { Button("Try Again", action: open) }
     }
+  }
+
+  private func whoElse(_ reason: String) -> String {
+    guard purpose == .screen, reason == AMTError.busy.localizedDescription,
+      let user = model.status.screenUser
+    else { return "" }
+    return " It's open at \(user)."
   }
 
   private var whyNot: String? {

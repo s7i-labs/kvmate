@@ -16,6 +16,9 @@ public enum Key {
   /// The Windows key. AMT knows it as Meta, as in MeshCommander.
   public static let windows: UInt32 = 0xFFE7
 
+  /// AMT's own code for the key that European keyboards have beside the left Shift
+  static let european: UInt32 = 0x1717_0056
+
   public static func function(_ number: Int) -> UInt32 { 0xFFBD + UInt32(number) }
 
   /// The key that types a character, or nil when a US keyboard has none. AMT presses Shift
@@ -31,7 +34,14 @@ public enum Key {
   }
 
   /// The key for a Mac virtual key code, or nil when there's no such key on a PC
-  public static func from(macKeyCode code: UInt16, shift: Bool) -> UInt32? {
+  /// - Parameter isEuropean: an ISO keyboard, where the Mac swaps the codes of two keys
+  public static func from(macKeyCode code: UInt16, shift: Bool, isEuropean: Bool = false)
+    -> UInt32?
+  {
+    // 10 is above Tab on an ISO keyboard, and 50 beside the left Shift
+    if code == 10 || (isEuropean && code == 50) {
+      return isEuropean && code == 10 ? UInt32(UInt8(ascii: "`")) : european
+    }
     if let character = characters[code] {
       let isLetter = ("a"..."z").contains(character)
       return character.unicodeScalars.first!.value - (isLetter && shift ? 32 : 0)
@@ -58,5 +68,7 @@ public enum Key {
     97: function(6), 98: function(7), 100: function(8), 101: function(9), 109: function(10),
     103: function(11), 111: function(12),
     56: shift, 60: rightShift, 59: control, 62: 0xFFE4, 58: alt, 61: 0xFFEA, 57: capsLock,
+    // On Japanese keyboards: Yen, underscore, and the two beside the space bar
+    93: 0x1717_007D, 94: 0x1717_0073, 102: 0x1717_007B, 104: 0x1717_0079,
   ]
 }

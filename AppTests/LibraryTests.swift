@@ -44,6 +44,21 @@ final class LibraryTests: XCTestCase {
     XCTAssertEqual(library.computers[0].host, "192.168.1.5")
   }
 
+  func testImportsAList() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(suite).json")
+    defer { try? FileManager.default.removeItem(at: file) }
+    try Data(#"{"computers":[{"host":"one","name":"One"},{"host":"two"}]}"#.utf8).write(to: file)
+    let library = library()
+    library.importList(.success(file))
+    XCTAssertEqual(library.computers.map(\.host), ["one", "two"], "The empty one goes")
+    XCTAssertEqual(library[library.selection]?.name, "One")
+    XCTAssertTrue(library.importNote?.contains("2 computers") == true)
+    XCTAssertEqual(self.library().computers.map(\.host), ["one", "two"], "Not saved")
+    library.importList(.success(file))
+    XCTAssertEqual(library.computers.count, 2)
+    XCTAssertTrue(library.importNote?.contains("already") == true)
+  }
+
   func testStartsWithAnEmptyComputer() {
     let library = library()
     XCTAssertEqual(library.computers.count, 1)

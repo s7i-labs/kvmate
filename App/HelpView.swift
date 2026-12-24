@@ -34,6 +34,12 @@ struct HelpView: View {
         + "password. VPNs aren't searched."
     ),
     (
+      "Import from MeshCommander",
+      "In MeshCommander, save your computers to a file without a password. Then choose Import from "
+        + "MeshCommander in the File menu. Names, addresses and user names are added, and passwords "
+        + "aren't."
+    ),
+    (
       "The question about trust",
       "AMT makes its own certificate, so the first connection asks whether to trust it. The app "
         + "remembers your answer and warns you if the certificate changes."
@@ -55,6 +61,11 @@ struct HelpView: View {
         + "on a US keyboard."
     ),
     (
+      "More than one display",
+      "When the computer has several displays, the Display menu above the remote screen chooses "
+        + "which one you see. AMT keeps the choice."
+    ),
+    (
       "Copy text from the screen",
       "Choose Select Text in the Computer menu, such as for an error message in BIOS setup. The "
         + "picture pauses, and you can drag over its text and copy it. This Mac reads the text itself."
@@ -63,7 +74,8 @@ struct HelpView: View {
       "Power",
       "Shut Down and Restart ask the system to stop properly. They appear when AMT offers them. "
         + "The Force actions cut the computer off at once, and unsaved work is lost. Start Once "
-        + "From starts it from the network or a disk a single time, if AMT offers that."
+        + "From starts it from the network, a disk or Windows Recovery a single time, if AMT offers "
+        + "that. Wake appears while the computer is asleep."
     ),
     (
       "Text console",
@@ -73,6 +85,7 @@ struct HelpView: View {
       2. Turn on a login there with sudo systemctl enable --now serial-getty@ttyS4, using your port's name.
       3. Press Return in the console.
       To see Linux start up too, add console=tty0 console=ttyS4,115200 to the kernel's options.
+      The Power menu of this window can also start BIOS setup as text, if the computer supports it.
       """
     ),
     (

@@ -85,6 +85,7 @@ struct ScreenWindow: View {
       .help("Send a key that a Mac keyboard lacks or uses itself, or type text")
       .disabled(!screen.acceptsInput)
       SelectTextToggle(screen: screen)
+      DisplayMenu(model: model)
       Button("Save Screenshot", systemImage: "camera") { screen.savePicture() }
         .help("Save a picture of the remote screen")
         .disabled(screen.image == nil)

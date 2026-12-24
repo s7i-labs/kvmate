@@ -13,7 +13,11 @@ final class ScreenSessionTests: XCTestCase {
     Array("RFB 004.000\n".utf8) + [1, 1] + [0, 0, 0, 0]
 
   private func serverInit(_ width: UInt8, _ height: UInt8) -> [UInt8] {
-    [0, width, 0, height] + Array(repeating: 0, count: 16) + [0, 0, 0, 2, 0x41, 0x42]
+    start(width, height, format: PixelFormat.full.message.dropFirst(4))
+  }
+
+  private func start(_ width: UInt8, _ height: UInt8, format: some Collection<UInt8>) -> [UInt8] {
+    [0, width, 0, height] + format + [0, 0, 0, 2, 0x41, 0x42]
   }
 
   private func openSession(_ width: UInt8 = 4, _ height: UInt8 = 2) throws -> ScreenSession {
@@ -54,6 +58,21 @@ final class ScreenSessionTests: XCTestCase {
         + [3, 0, 0, 0, 0, 0, 0, 4, 0, 2])
     XCTAssertTrue(output.ready)
     XCTAssertEqual(session.framebuffer.width, 4)
+  }
+
+  func testAsksForColorsOnlyWhenAMTStartsWithOthers() throws {
+    let request: [UInt8] = [3, 0, 0, 0, 0, 0, 0, 4, 0, 2]
+    let strange = [UInt8](repeating: 0, count: 16)
+    let fewer = Array(PixelFormat.reduced.message.dropFirst(4))
+    for (limit, format, asked) in [
+      (100, fewer, PixelFormat.full.message), (100, strange, PixelFormat.full.message),
+      (10, strange, PixelFormat.reduced.message), (10, fewer, []),
+    ] {
+      var session = ScreenSession(pictureLimit: limit)
+      let sent = try session.receive(greeting + start(4, 2, format: format)).send
+      // After the greeting and the encodings
+      XCTAssertEqual(Array(sent.dropFirst(14 + 20)), asked + request)
+    }
   }
 
   func testRawTileAndNextRequest() throws {
@@ -299,6 +318,11 @@ final class ScreenSessionTests: XCTestCase {
     XCTAssertEqual(Key.from(macKeyCode: 18, shift: true), 0x31)
     XCTAssertEqual(Key.from(macKeyCode: 53, shift: false), 0xFF1B)
     XCTAssertEqual(Key.from(macKeyCode: 109, shift: false), 0xFFC7)
+    // The key beside the left Shift, which has another code on a Mac's European keyboard
+    XCTAssertEqual(Key.from(macKeyCode: 10, shift: false), Key.european)
+    XCTAssertEqual(Key.from(macKeyCode: 50, shift: true, isEuropean: true), Key.european)
+    XCTAssertEqual(Key.from(macKeyCode: 10, shift: false, isEuropean: true), 0x60)
+    XCTAssertEqual(Key.from(macKeyCode: 50, shift: false), 0x60)
     XCTAssertNil(Key.from(macKeyCode: 55, shift: false), "Command stays with the Mac")
   }
 }

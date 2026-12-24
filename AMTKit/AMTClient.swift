@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// Reads and changes AMT over WS-Management (HTTPS on port 16993, or HTTP on 16992).
 ///
@@ -55,6 +56,10 @@ public actor AMTClient: Management {
     status.canShutDown = offered.contains("\(PowerAction.shutDown.requestedState)")
     status.canRestart = offered.contains("\(PowerAction.restart.requestedState)")
     status.version = version
+    if status.power == .on, (status.majorVersion ?? 0) >= 10 {
+      status.isAsleep =
+        try await optional("IPS_PowerManagementService")?.int("OSPowerSavingState") == 3
+    }
     status.hostName = try await optional("AMT_GeneralSettings")?["HostName"]
     status.controlMode = try await optional("IPS_HostBasedSetupService")?
       .int("CurrentControlMode").map(ControlMode.init(ips:))
@@ -71,12 +76,18 @@ public actor AMTClient: Management {
       status.remoteScreen = Self.screenEnabled(screen)
       status.screenInUse = screen.int("EnabledState") == 2
     }
-    status.screenTimeout = try await optional("IPS_KVMRedirectionSettingData")?
-      .int("SessionTimeout")
+    if status.screenInUse == true {
+      status.screenUser = try await optionalList("IPS_KvmSessionUsingPort")
+        .compactMap { $0["SourceAddress"] }.first(where: isAddress)
+    }
+    let screenSettings = try await optional("IPS_KVMRedirectionSettingData")
+    status.screenTimeout = screenSettings?.int("SessionTimeout")
+    status.shownDisplay = screenSettings?.int("DefaultScreen")
     let boot = try await optional("AMT_BootCapabilities")
     status.canBootToSetup = boot?.bool("BIOSSetup")
+    status.canBootToTextSetup = status.canBootToSetup == true && boot?.bool("SOL") == true
     status.bootDevices = BootDevice.allCases.filter { boot?.bool($0.capability) == true }
-    status.activeDisplays = try await activeDisplays()
+    status.displays = try await displays()
     return status
   }
 
@@ -92,10 +103,40 @@ public actor AMTClient: Management {
       bitsPerSecond: try await optionalList("CIM_EthernetPort").first?.int("Speed"))
   }
 
-  /// With more than one, AMT asks which to show when the remote screen connects
-  public func activeDisplays() async throws -> Int? {
-    try await optional("IPS_ScreenSettingData")
-      .map { $0.values("IsActive").count { $0.lowercased() == "true" } }
+  /// With more than one, AMT may ask which to show when the remote screen connects
+  private func displays() async throws -> [Int]? {
+    try await optional("IPS_ScreenSettingData").map {
+      $0.values("IsActive").enumerated().filter { $0.element.lowercased() == "true" }.map(\.offset)
+    }
+  }
+
+  /// Whether AMT stays reachable while the computer is off. Nil when it doesn't say.
+  public func answersWhenOff() async throws -> Bool? {
+    // 14 is a network link while asleep or off, with the power cable in
+    let link = try await optionalList("AMT_EthernetPortSettings").first?.values("LinkPolicy") ?? []
+    if !link.isEmpty, !link.contains("14") { return false }
+    guard let scheme = try await powerScheme() else { return link.isEmpty ? nil : true }
+    // Such as "Desktop: ON in S0, ME Wake in S3, S4-5"
+    return scheme.contains("S4") || scheme.contains("S5")
+  }
+
+  /// What AMT calls the power policy it uses
+  private func powerScheme() async throws -> String? {
+    let schemes = try await optionalList("AMT_SystemPowerScheme")
+    guard !schemes.isEmpty else { return nil }
+    let settings: [XMLNode]
+    do { settings = try await enumerateNodes("CIM_ElementSettingData") } catch AMTError.refused,
+      AMTError.http, AMTError.invalidReply
+    { return nil }
+    for setting in settings where setting["IsCurrent"]?.text == "1" {
+      let reference = setting["SettingData", "ReferenceParameters"]
+      guard reference?["ResourceURI"]?.text.hasSuffix("/AMT_SystemPowerScheme") == true else {
+        continue
+      }
+      let selectors = reference?["SelectorSet"]?.children.map(\.text) ?? []
+      return schemes.first { $0["SchemeGUID"].map(selectors.contains) == true }?["Description"]
+    }
+    return nil
   }
 
   static func screenEnabled(_ service: WSMan.Instance) -> Bool {
@@ -105,17 +146,30 @@ public actor AMTClient: Management {
 
   // MARK: Changes
 
+  /// Wakes a system that saves power, which changes nothing else
+  public func wake() async throws {
+    try await invoke(
+      "RequestOSPowerSavingStateChange", on: "IPS_PowerManagementService",
+      "<r:OSPowerSavingState>2</r:OSPowerSavingState>" + Self.managedSystem)
+  }
+
+  /// Shows another display. AMT keeps the choice.
+  public func showDisplay(_ number: Int) async throws {
+    var settings = try await get("IPS_KVMRedirectionSettingData")
+    settings["DefaultScreen"] = "\(number)"
+    _ = try await send(.put(settings), to: "IPS_KVMRedirectionSettingData")
+  }
+
+  private static let managedSystem = WSMan.reference(
+    "ManagedElement", to: "CIM_ComputerSystem",
+    ["CreationClassName": "CIM_ComputerSystem", "Name": "ManagedSystem"])
+
   public func perform(_ action: PowerAction) async throws {
-    if !action.turnsOff {
-      try await prepareBoot(intoSetup: action.intoSetup, from: action.device)
-    }
+    if !action.turnsOff { try await prepareBoot(for: action) }
     do {
       try await invoke(
         "RequestPowerStateChange", on: "CIM_PowerManagementService",
-        "<r:PowerState>\(action.requestedState)</r:PowerState>"
-          + WSMan.reference(
-            "ManagedElement", to: "CIM_ComputerSystem",
-            ["CreationClassName": "CIM_ComputerSystem", "Name": "ManagedSystem"]))
+        "<r:PowerState>\(action.requestedState)</r:PowerState>" + Self.managedSystem)
     } catch {
       // It must not start from there some other day
       if action.device != nil { _ = try? await setBootOrder(nil) }
@@ -123,18 +177,48 @@ public actor AMTClient: Management {
     }
   }
 
-  private func setBootOrder(_ device: BootDevice?) async throws {
-    let source = device.map {
-      WSMan.reference("Source", to: "CIM_BootSourceSetting", ["InstanceID": $0.source])
+  private func setBootOrder(_ source: String?) async throws {
+    let source = source.map {
+      WSMan.reference("Source", to: "CIM_BootSourceSetting", ["InstanceID": xmlEscaped($0)])
     }
     try await invoke("ChangeBootOrder", on: "CIM_BootConfigSetting", source ?? "")
   }
 
+  /// What the BIOS registered for Windows' repair tools
+  private func recoverySource() async throws -> (id: String, path: String) {
+    for source in try await optionalList("CIM_BootSourceSetting") {
+      if let id = source["InstanceID"], id.hasPrefix("Intel(r) AMT: Force OCR UEFI Boot Option"),
+        source["BIOSBootString"]?.lowercased().contains("winre") == true,
+        let path = source["BootString"], !path.isEmpty
+      {
+        return (id, path)
+      }
+    }
+    throw AMTError.noRecovery
+  }
+
+  /// The place to start from, as AMT_BootSettingData wants it: a list of maker, kind, length and
+  /// value, with the smallest byte first. Kind 2 is the path and 3 is its length.
+  static func bootParameters(path: String) -> String {
+    func little(_ value: Int, _ count: Int) -> [UInt8] {
+      (0..<count).map { UInt8(value >> (8 * $0) & 255) }
+    }
+    let path = Array(path.utf8)
+    let entries = [(2, path), (3, little(path.count, 2))]
+    return Data(
+      entries.flatMap { little(0x8086, 2) + little($0.0, 2) + little($0.1.count, 4) + $0.1 }
+    ).base64EncodedString()
+  }
+
   /// Sets what the next start does. A plain start changes nothing, unless an earlier
-  /// request to open BIOS setup was left behind.
-  private func prepareBoot(intoSetup: Bool, from device: BootDevice?) async throws {
+  /// request was left behind.
+  private func prepareBoot(for action: PowerAction) async throws {
     let current = try await get("AMT_BootSettingData")
-    if !intoSetup && device == nil && current.bool("BIOSSetup") != true { return }
+    let isLeftover =
+      current.bool("BIOSSetup") == true || current.bool("UseSOL") == true
+      || (current.int("UefiBootNumberOfParams") ?? 0) > 0
+    if !action.intoSetup && action.device == nil && !isLeftover { return }
+    let recovery = action.device == .recovery ? try await recoverySource() : nil
 
     // AMT rejects a Put with the properties it only reports
     var settings = current
@@ -143,7 +227,10 @@ public actor AMTClient: Management {
       "SecureBootControlEnabled", "BootguardStatus", "OptionsCleared", "BIOSLastStatus",
       "UefiBootParametersArray", "RPEEnabled",
     ]
-    for name in readOnly { settings[name] = nil }
+    // The place to start from goes where AMT listed it
+    for name in readOnly where recovery == nil || name != "UefiBootParametersArray" {
+      settings[name] = nil
+    }
     // Everything else one-time is off, so nothing but setup can happen. Never add
     // properties that AMT didn't list.
     let off = [
@@ -152,22 +239,29 @@ public actor AMTClient: Management {
       "ReflashBIOS", "SecureErase", "UseIDER", "UseSOL", "UseSafeMode", "UserPasswordBypass",
     ]
     for name in off where settings[name] != nil { settings[name] = "false" }
-    for name in ["BootMediaIndex", "FirmwareVerbosity", "IDERBootDevice"]
+    for name in [
+      "BootMediaIndex", "FirmwareVerbosity", "IDERBootDevice", "UefiBootNumberOfParams",
+    ]
     where settings[name] != nil {
       settings[name] = "0"
     }
-    settings["BIOSSetup"] = intoSetup ? "true" : "false"
+    settings["BIOSSetup"] = action.intoSetup ? "true" : "false"
+    if action.asText { settings["UseSOL"] = "true" }
+    if let recovery {
+      settings["UefiBootParametersArray"] = Self.bootParameters(path: recovery.path)
+      settings["UefiBootNumberOfParams"] = "2"
+    }
 
     try await setBootOrder(nil)
     _ = try await send(.put(settings), to: "AMT_BootSettingData")
-    if intoSetup || device != nil {
+    if action.intoSetup || action.device != nil {
       try await invoke(
         "SetBootConfigRole", on: "CIM_BootService",
         WSMan.reference(
           "BootConfigSetting", to: "CIM_BootConfigSetting",
           ["InstanceID": "Intel(r) AMT: Boot Configuration 0"]) + "<r:Role>1</r:Role>")
     }
-    if let device { try await setBootOrder(device) }
+    if let source = recovery?.id ?? action.device?.source { try await setBootOrder(source) }
   }
 
   /// Turns on the redirection port and the remote screen, and leaves other features as they are
@@ -261,15 +355,19 @@ public actor AMTClient: Management {
   }
 
   func enumerate(_ className: String) async throws -> [WSMan.Instance] {
+    try await enumerateNodes(className).map(WSMan.Instance.init)
+  }
+
+  private func enumerateNodes(_ className: String) async throws -> [XMLNode] {
     var context = try await send(.enumerate, to: className)["EnumerateResponse"]?[
       "EnumerationContext"]?.text
-    var items: [WSMan.Instance] = []
+    var items: [XMLNode] = []
     for _ in 0..<50 {
       guard let next = context else { throw AMTError.invalidReply }
       guard let page = try await send(.pull(context: next), to: className)["PullResponse"] else {
         throw AMTError.invalidReply
       }
-      items += page["Items"]?.children.map(WSMan.Instance.init) ?? []
+      items += page["Items"]?.children ?? []
       if page["EndOfSequence"] != nil { return items }
       context = page["EnumerationContext"]?.text
     }
@@ -300,8 +398,9 @@ public actor AMTClient: Management {
       guard let header = response.value(forHTTPHeaderField: "WWW-Authenticate"),
         let new = DigestChallenge(header: header)
       else { throw AMTError.invalidReply }
+      // The count belongs to one nonce, and AMT may give the same one again
+      if new.nonce != challenge?.nonce { count = 0 }
       challenge = new
-      count = 0
       (data, response) = try await post(message)
       if response.statusCode == 401 {
         challenge = nil
@@ -344,9 +443,19 @@ public actor AMTClient: Management {
     } catch let error as URLError {
       if let fingerprint = trust.rejected { throw AMTError.untrusted(fingerprint) }
       if error.code == .cancelled { throw CancellationError() }
+      if error.code == .secureConnectionFailed {
+        throw AMTError.unreachable(
+          "The encrypted connection failed. Its AMT may only have encryption that's too old: this "
+            + "app needs TLS 1.2.")
+      }
       throw AMTError.unreachable(error.localizedDescription)
     }
   }
+}
+
+/// Shown to the person, so nothing else gets through
+private func isAddress(_ text: String) -> Bool {
+  IPv4Address(text) != nil || IPv6Address(text) != nil
 }
 
 private final class SessionDelegate: NSObject, URLSessionTaskDelegate {

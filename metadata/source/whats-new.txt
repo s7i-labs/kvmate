@@ -4,7 +4,9 @@
 • See KVMate in the menu bar, get notifications, and use Shortcuts, Spotlight and Siri
 • 4K screens, with fewer colors where the computer's version of AMT needs it
 • A checkup that says what could stop the remote screen from working
-• Start a computer once from the network or a disk
+• Start a computer once from the network, a disk or Windows Recovery
+• Wake a sleeping computer, and choose which of its displays you see
+• Import your computers from MeshCommander
 • See its hardware, events and AMT's security log
-• Open a text console (Serial over LAN)
+• Open a text console (Serial over LAN), also for BIOS setup where the computer supports it
 • Change AMT's own passwords, accounts, network and features, under Danger

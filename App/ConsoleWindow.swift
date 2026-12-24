@@ -79,7 +79,7 @@ struct ConsoleWindow: View {
         .keyboardShortcut("+")
         .disabled(textSize >= Self.textSizes.upperBound)
         .help("Bigger text")
-      PowerMenu(model: model, asking: $asking)
+      PowerMenu(model: model, asking: $asking, inConsole: true)
     }
   }
 }

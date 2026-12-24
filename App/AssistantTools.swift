@@ -168,7 +168,7 @@ final class AssistantTools {
     let link = await model.network()
     let status = model.status
     if model.isStale { lines.append("AMT stopped answering. What follows may be out of date.") }
-    lines.append("Power: \(status.power.text)")
+    lines.append("Power: \(status.powerText)")
     lines.append("AMT version: \(status.version ?? "unknown")")
     lines.append("Encrypted: \(model.security.isEncrypted ? "yes" : "no")")
     lines.append("Network: \(link.text)")

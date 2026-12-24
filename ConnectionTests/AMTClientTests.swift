@@ -30,11 +30,13 @@ final class AMTClientTests: XCTestCase {
     expected.serialOverLAN = true
     expected.storageRedirection = true
     expected.canBootToSetup = true
-    expected.bootDevices = [.network, .disk]
+    expected.canBootToTextSetup = true
+    expected.bootDevices = [.network, .disk, .recovery]
     expected.canShutDown = true
     expected.canRestart = true
     expected.screenTimeout = 3
-    expected.activeDisplays = 2
+    expected.displays = [0, 1]
+    expected.shownDisplay = 0
     XCTAssertEqual(status, expected)
     XCTAssertEqual(calls, [], "Reading the status must change nothing")
   }
