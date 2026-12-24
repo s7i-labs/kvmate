@@ -54,6 +54,10 @@ public final class FakeAMT: @unchecked Sendable {
     public var securityRecords = FakeAMT.defaultSecurityRecords
     /// Changes what is sent, to see what the app makes of it
     public var damage: (@Sendable (String) -> String)?
+    /// A computer that is really there, in place of colour bars
+    public var machine: (any Machine)?
+    /// What the next start is from
+    var bootSource: String?
     var nonces: [String] = []
     var screenOpensAt = Date.distantPast
   }
@@ -97,6 +101,44 @@ public final class FakeAMT: @unchecked Sendable {
   public func disconnectScreens(for seconds: Double = 0) {
     withState { $0.screenOpensAt = Date() + seconds }
     queue.async { self.dropScreens() }
+  }
+
+  /// The machine turned on or off
+  public func powerChanged(isOn: Bool) {
+    withState {
+      for name in Self.powerClasses { $0.objects[name] = Self.powered(isOn ? "2" : "8") }
+    }
+    queue.async { self.dropScreens() }
+  }
+
+  /// From the machine's serial port
+  public func sendToConsoles(_ text: [UInt8]) {
+    queue.async { for screen in self.screens { screen.show(text) } }
+  }
+
+  private static let powerClasses = [
+    "CIM_ServiceAvailableToElement", "CIM_AssociatedPowerManagementService",
+  ]
+
+  /// Turns what AMT was asked for into what the machine does, and forgets what was for one start
+  private static func change(_ power: String, _ state: inout State) -> MachinePower? {
+    let settings = state.objects["AMT_BootSettingData"] ?? []
+    func isOn(_ name: String) -> Bool { settings.contains { $0 == (name, "true") } }
+    let start: MachinePower.Start =
+      isOn("BIOSSetup")
+      ? (isOn("UseSOL") ? .textSetup : .setup)
+      : state.bootSource?.contains("PXE") == true ? .network : .usual
+    switch power {
+    case "8": return .off
+    case "12": return .shutDown
+    case "14": return .restartProperly
+    default: break
+    }
+    state.bootSource = nil
+    state.objects["AMT_BootSettingData"] = settings.map {
+      ["BIOSSetup", "UseSOL"].contains($0.0) ? ($0.0, "false") : $0
+    }
+    return power == "2" ? .on(start) : .restart(start)
   }
 
   private func dropScreens() {
@@ -411,6 +453,7 @@ public final class FakeAMT: @unchecked Sendable {
         case "ChangeBootOrder":
           let source = message.firstMatch(of: /Selector Name="InstanceID">([^<]*)</)?.1
           state.calls.append("boot from \(source ?? "usual")")
+          state.bootSource = source.map(String.init)
         case let method where result == 0 && Self.accountMethods.contains(String(method)):
           (result, output) = Self.changeAccounts(String(method), message, &state)
         case "ReadRecords":
@@ -442,11 +485,15 @@ public final class FakeAMT: @unchecked Sendable {
         }
         if result == 0, let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
           state.calls.append("power \(power)")
-          for name in ["CIM_ServiceAvailableToElement", "CIM_AssociatedPowerManagementService"] {
-            state.objects[name] = Self.powered(["8", "12"].contains(power) ? "8" : "2")
+          if let machine = state.machine {
+            if let change = Self.change(String(power), &state) { machine.perform(change) }
+          } else {
+            for name in Self.powerClasses {
+              state.objects[name] = Self.powered(["8", "12"].contains(power) ? "8" : "2")
+            }
+            state.screenOpensAt = Date() + 6
+            queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
           }
-          state.screenOpensAt = Date() + 6
-          queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
         }
         return
           "<g:\(action)_OUTPUT>\(output)<g:ReturnValue>\(result)</g:ReturnValue>"

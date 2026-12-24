@@ -25,24 +25,29 @@
     in
     {
       # NoCC: the compiler and SDKs must come from Xcode, not from nixpkgs.
-      devShells.${system}.default = pkgs.mkShellNoCC {
-        packages = [
-          asc
-        ]
-        ++ (with pkgs; [
-          just
-          python3 # kit/scan
-          xcodegen
-        ]);
+      devShells.${system} = {
+        default = pkgs.mkShellNoCC {
+          packages = [
+            asc
+          ]
+          ++ (with pkgs; [
+            just
+            python3 # kit/scan
+            xcodegen
+          ]);
 
-        shellHook = ''
-          # Nix's Apple SDK variables would redirect xcodebuild away from Xcode.
-          unset DEVELOPER_DIR SDKROOT
+          shellHook = ''
+            # Nix's Apple SDK variables would redirect xcodebuild away from Xcode.
+            unset DEVELOPER_DIR SDKROOT
 
-          if ! /usr/bin/xcodebuild -version >/dev/null 2>&1; then
-            echo "Xcode is missing or not selected: install it, then run xcode-select" >&2
-          fi
-        '';
+            if ! /usr/bin/xcodebuild -version >/dev/null 2>&1; then
+              echo "Xcode is missing or not selected: install it, then run xcode-select" >&2
+            fi
+          '';
+        };
+
+        # Only for `just computer`, since it's large
+        computer = pkgs.mkShellNoCC { packages = [ pkgs.qemu ]; };
       };
 
       packages.${system}.asc = asc;

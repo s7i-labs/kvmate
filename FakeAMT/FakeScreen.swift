@@ -20,6 +20,9 @@ final class FakeScreen: @unchecked Sendable {
   private var bytesPerPixel = 2
   /// A new size, so everything counts as changed, whatever the viewer asks for
   private var isNew = true
+  private var tiler = Tiler()
+  private var requests = 0
+  private var machine: (any Machine)? { amt.withState { $0.machine } }
 
   init(connection: NWConnection, amt: FakeAMT) {
     self.connection = connection
@@ -82,7 +85,7 @@ final class FakeScreen: @unchecked Sendable {
       stage = .share
       return 1
     case .share:
-      size = amt.withState { $0.screenSize }
+      size = currentSize
       send(
         be16(size.width) + be16(size.height) + [16, 16, 0, 1, 0, 31, 0, 63, 0, 31, 11, 5, 0]
           + [0, 0, 0] + [0, 0, 0, 4] + Array("fake".utf8))
@@ -102,7 +105,7 @@ final class FakeScreen: @unchecked Sendable {
       guard buffer[0] == 0x27 else { return fail() }
       stage = .console
       send([0x29] + [UInt8](repeating: 0, count: 9))
-      if !amt.withState({ $0.consoleIsSilent }) {
+      if machine == nil, !amt.withState({ $0.consoleIsSilent }) {
         sendText(Array("\u{1B}[32mfake\u{1B}[0m login: ".utf8))
       }
       return 14
@@ -115,8 +118,54 @@ final class FakeScreen: @unchecked Sendable {
       guard buffer.count >= size else { return nil }
       let text = Array(buffer[10..<size])
       amt.withState { $0.consoleInput += text }
-      sendText(text.flatMap { $0 == 13 ? [13, 10] : [$0] })
+      if let machine {
+        machine.write(text)
+      } else {
+        sendText(text.flatMap { $0 == 13 ? [13, 10] : [$0] })
+      }
       return size
+    }
+  }
+
+  /// The computer's own text, when this is a console
+  func show(_ text: [UInt8]) {
+    guard stage == .console else { return }
+    for start in stride(from: 0, to: text.count, by: 1000) {
+      sendText(Array(text[start..<min(start + 1000, text.count)]))
+    }
+  }
+
+  private var currentSize: (width: Int, height: Int) {
+    guard let machine else { return amt.withState { $0.screenSize } }
+    // The last size, or a usual one, while it's off
+    return machine.picture.map { ($0.width, $0.height) }
+      ?? (size.width > 0 ? size : (1280, 800))
+  }
+
+  /// Answers once something has changed, as AMT does
+  private func answer(from machine: any Machine, everything: Bool) {
+    let picture =
+      machine.picture ?? MachinePicture(width: size.width, height: size.height)
+    if (picture.width, picture.height) != size {
+      size = (picture.width, picture.height)
+      isNew = true
+      return send(
+        [0, 0, 0, 1, 0, 0, 0, 0] + be16(size.width) + be16(size.height) + [255, 255, 255, 33])
+    }
+    if size.width * size.height * bytesPerPixel > amt.withState({ $0.pictureLimit }) {
+      return close()
+    }
+    let tiles = tiler.changes(
+      to: picture, everything: everything || isNew, bytesPerPixel: bytesPerPixel)
+    isNew = false
+    if tiles.isEmpty {
+      amt.queue.asyncAfter(deadline: .now() + 0.04) { [weak self, requests] in
+        // A newer request has its own answer
+        guard let self, requests == self.requests, connection.state == .ready else { return }
+        answer(from: machine, everything: false)
+      }
+    } else {
+      draw(tiles)
     }
   }
 
@@ -152,6 +201,11 @@ final class FakeScreen: @unchecked Sendable {
     switch message[0] {
     case 0: bytesPerPixel = Int(message[4]) / 8
     case 3:
+      if let machine {
+        requests += 1
+        answer(from: machine, everything: message[1] == 0)
+        return length
+      }
       let (limit, new) = amt.withState { ($0.pictureLimit, $0.screenSize) }
       if new != size {
         size = new
@@ -172,6 +226,9 @@ final class FakeScreen: @unchecked Sendable {
       amt.withState { $0.input.append(message) }
       if message[0] == 5 {
         square = (Int(message[2]) << 8 + Int(message[3]), Int(message[4]) << 8 + Int(message[5]))
+        machine?.movePointer(x: square.x, y: square.y, buttons: message[1])
+      } else {
+        machine?.send(key: message[4...].reduce(0) { $0 << 8 | UInt32($1) }, down: message[1] == 1)
       }
     default: break
     }

@@ -40,6 +40,17 @@ fake *options: generate
     xcodebuild build {{ project }} -scheme fake-amt -destination 'platform=macOS' -quiet
     build/Build/Products/Debug/fake-amt {{ options }}
 
+# The same with a real computer behind it, in QEMU: firmware, screen, keyboard, serial port and
+# power. Also --disk or --disc with an ARM system to start, such as --disc ~/Downloads/linux.iso
+computer *options: generate
+    xcodebuild build {{ project }} -scheme fake-amt -destination 'platform=macOS' -quiet
+    nix develop .#computer --command build/Build/Products/Debug/fake-amt --computer {{ options }}
+
+# KVMate's connections against `just computer --plain`, which has to be running
+computer-check: generate
+    rm -rf build/computer-check.xcresult
+    TEST_RUNNER_REAL_COMPUTER=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests -parallel-testing-enabled NO -resultBundlePath build/computer-check.xcresult -quiet
+
 # Draws the windows into build/pictures, in light and dark
 pictures: generate
     rm -rf build/pictures build/pictures.xcresult

@@ -1,5 +1,6 @@
 import Dispatch
 import FakeAMT
+import Foundation
 
 // The ports are fixed in AMT, so the app finds this at 127.0.0.1
 let isPlain = CommandLine.arguments.contains("--plain")
@@ -26,6 +27,35 @@ if arguments.contains("--small") {
   amt.withState {
     $0.pictureLimit = 9_216_000
     $0.version = "15.0.45"
+  }
+}
+// A real computer behind it, in QEMU
+var machine: QEMU?
+if arguments.contains("--computer") {
+  func value(_ name: String) -> String? {
+    arguments.firstIndex(of: name).flatMap {
+      arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
+    }
+  }
+  var options = QEMU.Options(disk: value("--disk"), disc: value("--disc"))
+  if value("--size") != nil { options.size = amt.withState { $0.screenSize } }
+  do {
+    let new = try QEMU(
+      folder: URL(filePath: "build/computer"), options: options,
+      onPower: { amt.powerChanged(isOn: $0) }, onText: { amt.sendToConsoles($0) })
+    machine = new
+    amt.withState {
+      $0.machine = new
+      // It has one display, and nothing for Windows to repair
+      $0.objects["IPS_ScreenSettingData"] = [("IsActive", "true")]
+      $0.objects["AMT_BootCapabilities"] = [
+        ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("SOL", "true"),
+      ]
+    }
+    new.perform(.on(.usual))
+  } catch {
+    print(error.localizedDescription)
+    exit(1)
   }
 }
 print("A fake AMT is running on 127.0.0.1, \(isPlain ? "not encrypted" : "encrypted").")
