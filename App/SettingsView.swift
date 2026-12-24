@@ -5,7 +5,7 @@ struct SettingsView: View {
   @State private var wasCopied = false
 
   private var command: String {
-    "claude mcp add --transport http amt-remote \(server.address) "
+    "claude mcp add --scope user --transport http amt-remote \(server.address) "
       + "--header \"Authorization: Bearer \(server.token)\""
   }
 
