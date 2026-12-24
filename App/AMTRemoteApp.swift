@@ -2,8 +2,6 @@ import SwiftUI
 
 @main
 struct AMTRemoteApp: App {
-  static let screenWindow = "screen"
-
   @State private var model = AppModel()
 
   var body: some Scene {
@@ -15,7 +13,7 @@ struct AMTRemoteApp: App {
       CommandGroup(replacing: .help) { AcknowledgementsButton() }
     }
 
-    Window("Remote Screen", id: Self.screenWindow) {
+    Window("Remote Screen", id: ScreenWindow.id) {
       ScreenWindow(model: model, screen: model.screen)
     }
     .defaultSize(width: 1100, height: 720)

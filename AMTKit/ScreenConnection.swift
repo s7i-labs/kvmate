@@ -2,10 +2,11 @@ import Foundation
 import Network
 import os
 
-/// One remote screen session over TCP (redirection port 16994, not encrypted).
+/// One remote screen session over TCP (redirection port 16995 with TLS, or 16994 without).
 /// Everything runs on `queue`, and so do the calls to `onEvent`.
 public final class ScreenConnection: @unchecked Sendable {
   public static let redirectionPort = 16994
+  public static let secureRedirectionPort = 16995
 
   public enum Event: Sendable {
     case connected
@@ -22,6 +23,7 @@ public final class ScreenConnection: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "amt-screen")
   private let connection: NWConnection
+  private let trust: TrustCheck
   private let onEvent: @Sendable (Event) -> Void
   private var handshake: RedirectionHandshake?
   private var session: ScreenSession
@@ -33,7 +35,8 @@ public final class ScreenConnection: @unchecked Sendable {
   private var sentButtons: UInt8 = 0
 
   public init(
-    host: String, port: Int = redirectionPort, credentials: Credentials,
+    host: String, port: Int? = nil, credentials: Credentials,
+    security: ConnectionSecurity = .plain,
     controlsCompression: Bool = false,
     onEvent: @escaping @Sendable (Event) -> Void
   ) {
@@ -45,9 +48,11 @@ public final class ScreenConnection: @unchecked Sendable {
     options.keepaliveIdle = 5
     options.keepaliveInterval = 3
     options.keepaliveCount = 3
+    trust = TrustCheck(security)
+    let port = port ?? (security.isEncrypted ? Self.secureRedirectionPort : Self.redirectionPort)
     connection = NWConnection(
       host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(clamping: port))!,
-      using: NWParameters(tls: nil, tcp: options))
+      using: .amt(options, tls: security.isEncrypted ? trust : nil, queue: queue))
     handshake = RedirectionHandshake(credentials: credentials)
     session = ScreenSession(controlsCompression: controlsCompression)
     self.onEvent = onEvent
@@ -62,7 +67,11 @@ public final class ScreenConnection: @unchecked Sendable {
           send(RedirectionHandshake.start)
           receive()
         case .waiting(let error), .failed(let error):
-          close(.unreachable(error.localizedDescription))
+          if let fingerprint = trust.rejected {
+            close(.untrusted(fingerprint))
+          } else {
+            close(.unreachable(error.localizedDescription))
+          }
         default: break
         }
       }

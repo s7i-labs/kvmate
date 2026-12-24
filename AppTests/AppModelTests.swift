@@ -29,10 +29,14 @@ final class AppModelTests: XCTestCase {
     settings.removePersistentDomain(forName: suite)
   }
 
+  /// Plain, since that's what most of these tests need. The others point at a second fake.
+  private lazy var ports = AMTPorts(
+    management: amt.httpPort, secureManagement: 1, screen: amt.redirectionPort, secureScreen: 1)
+
   private func model() -> AppModel {
     AppModel(
       settings: settings, passwords: passwords,
-      ports: .init(management: amt.httpPort, screen: amt.redirectionPort))
+      ports: ports)
   }
 
   private func wait(_ what: String, until isTrue: () -> Bool) async throws {
@@ -45,6 +49,9 @@ final class AppModelTests: XCTestCase {
     model.host = " 127.0.0.1 "
     model.password = FakeAMT.password
     model.connect()
+    try await wait("the question") { model.question != nil }
+    XCTAssertEqual(model.question, .notEncrypted)
+    model.accept(.notEncrypted)
     try await wait("a connection") { model.phase == .connected }
     return model
   }
@@ -68,7 +75,7 @@ final class AppModelTests: XCTestCase {
     model.host = "127.0.0.1"
     model.password = FakeAMT.password
     model.remembersPassword = false
-    model.connect()
+    model.accept(.notEncrypted)
     try await wait("a connection") { model.phase == .connected }
     model.disconnect()
     XCTAssertEqual(model.password, "")
@@ -101,10 +108,96 @@ final class AppModelTests: XCTestCase {
     let model = model()
     model.host = "127.0.0.1"
     model.password = "wrong"
-    model.connect()
+    model.accept(.notEncrypted)
     try await wait("the refusal") { model.phase == .signedOut }
     XCTAssertEqual(model.problem, AMTError.wrongPassword.localizedDescription)
     XCTAssertEqual(passwords.saved, [:])
+  }
+
+  // MARK: Encryption
+
+  private func secureFake() throws -> FakeAMT {
+    let fake = try FakeAMT(identity: try FakeIdentity.make())
+    ports.secureManagement = fake.httpPort
+    ports.secureScreen = fake.redirectionPort
+    return fake
+  }
+
+  private func fingerprintAsked(by model: AppModel) async throws -> CertificateFingerprint {
+    model.host = "127.0.0.1"
+    model.password = FakeAMT.password
+    model.connect()
+    try await wait("the question") { model.question != nil }
+    guard case .newCertificate(let fingerprint) = model.question else {
+      throw Unexpected(what: "Asked \(String(describing: model.question))")
+    }
+    return fingerprint
+  }
+
+  func testEncryptedConnection() async throws {
+    let fake = try secureFake()
+    defer { fake.stop() }
+    let model = model()
+    let fingerprint = try await fingerprintAsked(by: model)
+    XCTAssertEqual(model.phase, .signedOut)
+    model.accept(.newCertificate(fingerprint))
+    try await wait("a connection") { model.phase == .connected }
+    XCTAssertEqual(model.security, .tls(trusting: fingerprint))
+    model.openScreen()
+    try await wait("the picture") { model.screen.image != nil }
+
+    // Not asked again
+    model.disconnect()
+    model.connect()
+    try await wait("a connection") { model.phase == .connected }
+  }
+
+  func testChangedCertificateStopsTheSignIn() async throws {
+    let first = try secureFake()
+    let model = model()
+    model.accept(.newCertificate(try await fingerprintAsked(by: model)))
+    try await wait("a connection") { model.phase == .connected }
+    model.disconnect()
+    first.stop()
+
+    let other = try secureFake()
+    defer { other.stop() }
+    let next = self.model()
+    next.connect()
+    try await wait("the question") { next.question != nil }
+    guard case .changedCertificate = next.question else {
+      return XCTFail("Asked \(String(describing: next.question))")
+    }
+    XCTAssertEqual(next.phase, .signedOut)
+  }
+
+  func testNeverFallsBackToPlainByItself() async throws {
+    let fake = try secureFake()
+    let model = model()
+    model.accept(.newCertificate(try await fingerprintAsked(by: model)))
+    try await wait("a connection") { model.phase == .connected }
+    model.disconnect()
+    fake.stop()
+    // The system takes a moment to close the port
+    while await PortCheck.answer(host: "127.0.0.1", port: ports.secureManagement) == .open {}
+    model.connect()
+    try await wait("the question") { model.question != nil }
+    XCTAssertEqual(model.question, .noLongerEncrypted)
+    XCTAssertEqual(model.phase, .signedOut)
+  }
+
+  /// As after a firmware update that closes the old ports
+  func testMovesToEncryptionWhenItAppears() async throws {
+    let model = try await connected()
+    model.disconnect()
+    let fake = try secureFake()
+    defer { fake.stop() }
+    let next = self.model()
+    next.connect()
+    try await wait("the question") { next.question != nil }
+    guard case .newCertificate = next.question else {
+      return XCTFail("Asked \(String(describing: next.question))")
+    }
   }
 
   func testPowerActionUpdatesTheStatus() async throws {
@@ -151,4 +244,8 @@ final class AppModelTests: XCTestCase {
     try await wait("the key") { amt.withState { $0.input.count } == 2 }
     XCTAssertEqual(amt.withState { $0.input.map(\.last) }, [0x1B, 0x1B])
   }
+}
+
+private struct Unexpected: Error {
+  let what: String
 }

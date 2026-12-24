@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Network
+import Security
 
 /// A small stand-in for a computer with AMT: the management service over HTTP, and the
 /// redirection port with a remote screen. For tests, and for trying the app without a server.
@@ -31,9 +32,11 @@ public final class FakeAMT: @unchecked Sendable {
   private var state = State()
   private var listeners: [NWListener] = []
   private var screens: [FakeScreen] = []
+  private let identity: SecIdentity?
 
-  /// Port 0 picks a free one
-  public init(httpPort: Int = 0, redirectionPort: Int = 0) throws {
+  /// Port 0 picks a free one. With an identity, both ports are encrypted.
+  public init(httpPort: Int = 0, redirectionPort: Int = 0, identity: SecIdentity? = nil) throws {
+    self.identity = identity
     self.httpPort = try listen(on: httpPort) { [unowned self] in
       FakeHTTP(connection: $0, amt: self).receive()
     }
@@ -70,7 +73,15 @@ public final class FakeAMT: @unchecked Sendable {
   private func listen(on port: Int, _ accept: @escaping @Sendable (NWConnection) -> Void) throws
     -> Int
   {
-    let parameters = NWParameters.tcp
+    let parameters: NWParameters
+    if let identity {
+      let tls = NWProtocolTLS.Options()
+      sec_protocol_options_set_local_identity(
+        tls.securityProtocolOptions, sec_identity_create(identity)!)
+      parameters = NWParameters(tls: tls)
+    } else {
+      parameters = .tcp
+    }
     parameters.allowLocalEndpointReuse = true
     parameters.requiredLocalEndpoint = .hostPort(
       host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port))!)

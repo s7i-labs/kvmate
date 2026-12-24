@@ -17,9 +17,20 @@ struct MainView: View {
   }
 }
 
-/// Said wherever a connection is open or about to be
-struct NotEncryptedLabel: View {
+/// Said wherever a connection is open
+struct EncryptionLabel: View {
+  let isEncrypted: Bool
+
   var body: some View {
+    if isEncrypted {
+      WarningLabel("Encrypted", systemImage: "lock.fill", color: .green)
+        .help("The screen, what you type and your sign-in can't be read on the network.")
+    } else {
+      notEncrypted
+    }
+  }
+
+  private var notEncrypted: some View {
     // Only the symbol has a colour: orange text is too faint to read
     WarningLabel("Not encrypted", systemImage: "lock.open.fill", color: .orange)
       .help(
@@ -59,18 +70,16 @@ struct SignInView: View {
       Section {
         TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
         TextField("User name", text: $model.username)
+          .textContentType(.username)
         SecureField("Password", text: $model.password)
+          .textContentType(.password)
           .onSubmit(model.connect)
         Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
       } footer: {
-        VStack(alignment: .leading, spacing: 6) {
-          NotEncryptedLabel()
-          Text(
-            "AMT connections from this app aren't encrypted. Use it only on a network you trust.")
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Text("The connection is encrypted if the computer can. If it can't, you're asked first.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
       .disabled(isConnecting)
 
@@ -90,6 +99,64 @@ struct SignInView: View {
       }
     }
     .formStyle(.grouped)
+    .alert(
+      model.question?.title ?? "",
+      isPresented: Binding(
+        get: { model.question != nil }, set: { if !$0 { model.question = nil } }),
+      presenting: model.question
+    ) { question in
+      Button(question.agree, role: question.isAlarming ? .destructive : nil) {
+        model.accept(question)
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { question in
+      Text(question.explanation)
+    }
+  }
+}
+
+extension AppModel.Question {
+  var title: String {
+    switch self {
+    case .newCertificate: "Trust this computer?"
+    case .changedCertificate: "The certificate has changed"
+    case .notEncrypted: "This computer doesn't offer encryption"
+    case .noLongerEncrypted: "Encryption is gone"
+    }
+  }
+
+  var agree: String {
+    switch self {
+    case .newCertificate: "Trust"
+    case .changedCertificate: "Trust the New One"
+    case .notEncrypted, .noLongerEncrypted: "Connect Without Encryption"
+    }
+  }
+
+  var isAlarming: Bool {
+    switch self {
+    case .newCertificate, .notEncrypted: false
+    case .changedCertificate, .noLongerEncrypted: true
+    }
+  }
+
+  var explanation: String {
+    let exposed = "Others on the network could see the screen and what you type."
+    return switch self {
+    case .newCertificate(let fingerprint):
+      "AMT usually makes its own certificate, which a Mac can't check. That's normal the first "
+        + "time. This one is remembered, and you're warned if it changes.\n\n"
+        + "SHA-256 fingerprint:\n\(fingerprint)"
+    case .changedCertificate(let fingerprint):
+      "It isn't the one you trusted before. That's normal after AMT was reset or set up again. "
+        + "If it wasn't, something else may be answering in its place: don't go on. Your password "
+        + "hasn't been used.\n\nNew SHA-256 fingerprint:\n\(fingerprint)"
+    case .notEncrypted:
+      "\(exposed) Your password itself isn't sent. Go on only if you trust the network."
+    case .noLongerEncrypted:
+      "The last connection to this computer was encrypted, and now it offers none. Something else "
+        + "may be answering in its place. \(exposed)"
+    }
   }
 }
 
@@ -112,7 +179,9 @@ struct StatusView: View {
           }
         }
         LabeledContent("Address", value: model.host)
-        LabeledContent("Connection") { NotEncryptedLabel() }
+        LabeledContent("Connection") {
+          EncryptionLabel(isEncrypted: model.security.isEncrypted)
+        }
         if model.isStale {
           WarningLabel(
             "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark",
@@ -137,7 +206,7 @@ struct StatusView: View {
         Spacer()
         if model.isWorking { ProgressView().controlSize(.small) }
         if status.screenReady {
-          Button("Open Remote Screen") { openWindow(id: AMTRemoteApp.screenWindow) }
+          Button("Open Remote Screen") { openWindow(id: ScreenWindow.id) }
             .keyboardShortcut(.defaultAction)
         } else {
           Button("Turn On Remote Screen…") { asksToEnable = true }.disabled(model.isWorking)

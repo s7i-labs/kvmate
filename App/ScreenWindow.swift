@@ -2,6 +2,8 @@ import AMTKit
 import SwiftUI
 
 struct ScreenWindow: View {
+  static let id = "screen"
+
   let model: AppModel
   @Bindable var screen: ScreenModel
   @State private var asking: PowerAction?
@@ -44,7 +46,10 @@ struct ScreenWindow: View {
   }
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-    ToolbarItem { NotEncryptedLabel().labelStyle(.titleAndIcon).padding(.horizontal, 8) }
+    ToolbarItem {
+      EncryptionLabel(isEncrypted: model.security.isEncrypted)
+        .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+    }
     ToolbarItemGroup {
       Toggle("View Only", systemImage: "eye", isOn: $screen.isViewOnly)
         .help("Watch without sending the keyboard or the mouse")

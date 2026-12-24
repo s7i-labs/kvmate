@@ -14,6 +14,8 @@ public enum AMTError: Error, Equatable, LocalizedError {
   case busy
   case redirectionRefused(Int)
   case connectionLost(String)
+  /// The certificate isn't the expected one, or is new. Nothing was sent.
+  case untrusted(CertificateFingerprint)
 
   public var errorDescription: String? {
     switch self {
@@ -28,6 +30,7 @@ public enum AMTError: Error, Equatable, LocalizedError {
     case .busy: "AMT is busy with another remote session."
     case .redirectionRefused(let code): "AMT refused the remote screen (code \(code))."
     case .connectionLost(let reason): "The connection was lost: \(reason)"
+    case .untrusted: "The computer's certificate isn't the one you trusted."
     }
   }
 }

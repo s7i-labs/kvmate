@@ -14,13 +14,15 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 | Lint, scan for secrets and test         | `just check` |
 | Build and open the app                  | `just run`   |
 | Start a pretend computer to connect to  | `just fake`  |
+| Draw the windows into build/pictures    | `just pictures` |
 | Format                                  | `just format` |
 
-`just fake` prints the sign-in for it. Connect to 127.0.0.1.
+`just fake` prints the sign-in for it. Connect to 127.0.0.1. `just fake --plain` has no encryption.
+What comes next is in [docs/PLAN.md](docs/PLAN.md).
 
 | Folder | What it has |
 | --- | --- |
-| `AMTKit` | The protocols, with no interface: digest sign-in, WS-Management (port 16992), the redirection port (16994) and the screen's RFB |
+| `AMTKit` | The protocols, with no interface: digest sign-in, WS-Management (port 16993, or 16992 without encryption), the redirection port (16995, or 16994) and the screen's RFB |
 | `App` | The windows, and `AppModel` and `ScreenModel` behind them |
 | `FakeAMT` | Plays the computer, for the tests and for `just fake` |
 | `MessageTests`, `ConnectionTests`, `AppTests` | Messages alone, the client against the fake, and the app's own logic |
@@ -29,9 +31,9 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 
 ## Limits today
 
-- **Not encrypted.** The password itself isn't sent, but others on the network could see the screen and
-  what is typed. Newer machines (AMT firmware 16.1 and later) only accept encrypted connections, so the app
-  can't reach them yet.
+- **Encryption depends on the computer.** The app uses it whenever it's offered, and firmware 16.1 and later
+  accepts nothing else. Older computers may only offer unencrypted connections: the app asks first. So far
+  this has been tested with the fake only.
 - No support for the consent code that some computers ask for.
 - One computer at a time, and keys go by their place on a US keyboard.
 - Power actions act like the physical buttons: the system isn't shut down first.

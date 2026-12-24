@@ -77,7 +77,8 @@ targets:
       - path: ConnectionTests
       - path: AppTests
       - path: App
-        includes: [AppModel.swift, ScreenModel.swift, Keychain.swift]
+        includes: ["*.swift"]
+        excludes: [AMTRemoteApp.swift]
     dependencies:
       - target: AMTKit
       - target: FakeAMT

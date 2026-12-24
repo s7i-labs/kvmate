@@ -31,7 +31,13 @@ build: generate
 run: build
     open "build/Build/Products/Debug/AMT Remote.app"
 
-# A pretend computer on this Mac, to try the app without a real one: connect to 127.0.0.1
-fake: generate
+# A pretend computer on this Mac: connect to 127.0.0.1. `just fake --plain` for one without encryption
+fake *options: generate
     xcodebuild build {{ project }} -scheme fake-amt -destination 'platform=macOS' -quiet
-    build/Build/Products/Debug/fake-amt
+    build/Build/Products/Debug/fake-amt {{ options }}
+
+# Draws the windows into build/pictures, in light and dark
+pictures: generate
+    rm -rf build/pictures build/pictures.xcresult
+    xcodebuild test {{ project }} -scheme AMTRemote -destination 'platform=macOS' -only-testing:Tests/PictureTests -resultBundlePath build/pictures.xcresult -quiet
+    xcrun xcresulttool export attachments --path build/pictures.xcresult --output-path build/pictures

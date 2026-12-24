@@ -1,24 +1,29 @@
 import Foundation
 
-/// Reads and changes AMT over WS-Management (HTTP, port 16992).
+/// Reads and changes AMT over WS-Management (HTTPS on port 16993, or HTTP on 16992).
 ///
 /// The order of the calls for boot settings and features follows MeshCommander (see NOTICE).
 public actor AMTClient {
   public static let httpPort = 16992
+  public static let httpsPort = 16993
 
   private let url: URL
   private let credentials: Credentials
   private let session: URLSession
+  private let trust: TrustCheck
   private var challenge: DigestChallenge?
   private var count = 0
   private var nextID = 1
   private var version: String?
 
-  public init(host: String, port: Int = httpPort, credentials: Credentials) throws {
+  public init(
+    host: String, port: Int? = nil, credentials: Credentials,
+    security: ConnectionSecurity = .plain
+  ) throws {
     var components = URLComponents()
-    components.scheme = "http"
+    components.scheme = security.isEncrypted ? "https" : "http"
     components.host = host.contains(":") ? "[\(host)]" : host
-    components.port = port
+    components.port = port ?? (security.isEncrypted ? Self.httpsPort : Self.httpPort)
     components.path = WSMan.path
     guard !host.isEmpty, let url = components.url else {
       throw AMTError.unreachable("“\(host)” isn't a valid address.")
@@ -30,8 +35,10 @@ public actor AMTClient {
     configuration.httpMaximumConnectionsPerHost = 2
     configuration.urlCredentialStorage = nil
     configuration.connectionProxyDictionary = [:]
+    configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
+    trust = TrustCheck(security)
     session = URLSession(
-      configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+      configuration: configuration, delegate: SessionDelegate(trust: trust), delegateQueue: nil)
   }
 
   deinit { session.invalidateAndCancel() }
@@ -241,14 +248,29 @@ public actor AMTClient {
       guard let response = response as? HTTPURLResponse else { throw AMTError.invalidReply }
       return (data, response)
     } catch let error as URLError {
+      if let fingerprint = trust.rejected { throw AMTError.untrusted(fingerprint) }
       if error.code == .cancelled { throw CancellationError() }
       throw AMTError.unreachable(error.localizedDescription)
     }
   }
 }
 
-/// AMT never redirects, so a reply that does isn't followed
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+private final class SessionDelegate: NSObject, URLSessionTaskDelegate {
+  private let trust: TrustCheck
+
+  init(trust: TrustCheck) { self.trust = trust }
+
+  func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
+    -> (URLSession.AuthChallengeDisposition, URLCredential?)
+  {
+    guard let server = challenge.protectionSpace.serverTrust else {
+      return (.performDefaultHandling, nil)
+    }
+    return trust.accepts(server)
+      ? (.useCredential, URLCredential(trust: server)) : (.cancelAuthenticationChallenge, nil)
+  }
+
+  /// AMT never redirects, so a reply that does isn't followed
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest

@@ -47,7 +47,7 @@ private struct PowerConfirmation: ViewModifier {
           await model.perform(action)
           // Setup is no use without seeing it
           if action.opensSetup, model.problem == nil, model.status.screenReady {
-            openWindow(id: AMTRemoteApp.screenWindow)
+            openWindow(id: ScreenWindow.id)
           }
         }
       }

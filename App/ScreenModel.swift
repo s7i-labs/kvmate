@@ -23,10 +23,11 @@ final class ScreenModel {
   /// What couldn't be read, when part of the picture is missing
   var damage: String?
 
-  private let port: Int
+  private let ports: AMTPorts
   private var connection: ScreenConnection?
   private var host = ""
   private var credentials: Credentials?
+  private var security = ConnectionSecurity.plain
   private var hasSeveralDisplays = false
   private var controlsCompression = false
   private var attempt = 0
@@ -34,16 +35,18 @@ final class ScreenModel {
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
 
-  init(port: Int = ScreenConnection.redirectionPort) { self.port = port }
+  init(ports: AMTPorts = AMTPorts()) { self.ports = ports }
 
   var acceptsInput: Bool { phase == .live && !isViewOnly }
 
   func start(
-    host: String, credentials: Credentials, hasSeveralDisplays: Bool, controlsCompression: Bool
+    host: String, credentials: Credentials, security: ConnectionSecurity,
+    hasSeveralDisplays: Bool, controlsCompression: Bool
   ) {
     stop()
     self.host = host
     self.credentials = credentials
+    self.security = security
     self.hasSeveralDisplays = hasSeveralDisplays
     self.controlsCompression = controlsCompression
     phase = .connecting
@@ -68,7 +71,8 @@ final class ScreenModel {
     generation += 1
     let generation = generation
     let new = ScreenConnection(
-      host: host, port: port, credentials: credentials,
+      host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
+      credentials: credentials, security: security,
       controlsCompression: controlsCompression
     ) { [weak self] event in
       // The main queue keeps the events in order, which tasks don't promise
@@ -96,7 +100,7 @@ final class ScreenModel {
       connection = nil
       showsDisplayHint = false
       switch error {
-      case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable:
+      case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable, .untrusted:
         // Trying again wouldn't help
         phase = .failed(error.localizedDescription)
       default:
