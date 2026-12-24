@@ -18,7 +18,7 @@
     <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Your PC may already have a built-in KVM. KVMate makes it easy to use from your Mac, if it has Intel AMT">
+    <meta property="og:image:alt" content="KVMate: use the KVM built into your Intel AMT PC. A free Mac app">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="/style.css">
     <title>KVMate: a Mac remote for computers with Intel AMT</title>
@@ -31,8 +31,7 @@
         <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a></nav>
       </header>
       <div class="pitch">
-        <h1>Your PC may already have a built-in KVM</h1>
-        <p class="easy">KVMate makes it easy to use from your Mac, if your PC has Intel&nbsp;AMT.</p>
+        <h1>Use the KVM built into your Intel&nbsp;AMT&nbsp;PC</h1>
         <!-- No copy button, because the site has no scripts: one click selects the whole command -->
         <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
         <p class="quiet"><a href="#check">Does my PC have it?</a></p>
@@ -44,16 +43,15 @@
     </div>
     <main>
       <section class="band" aria-labelledby="stages">
-        <h2 id="stages">Use it at every stage, even when it's stuck</h2>
-        <p class="intro">AMT is remote control built into many business PCs. It works before Windows or Linux starts, and when they don't. If you know IPMI or iLO from servers, it's the same idea in an office PC.</p>
-        <ol class="stages">
-          <li><h3>It's off</h3><p>Turn it on</p></li>
-          <li><h3>It's starting</h3><p>Watch it start</p></li>
-          <li><h3>It's in BIOS setup</h3><p>Change its settings</p></li>
-          <li><h3>It's running</h3><p>See and control it</p></li>
-          <li><h3>It's stuck</h3><p>See why, restart it</p></li>
-        </ol>
-        <p class="small">AMT can answer while the computer is off, as long as it has power and a network cable.</p>
+        <h2 id="stages">Get in, even when the PC won't start</h2>
+        <p class="intro">Intel AMT is part of the PC's hardware, so it doesn't need Windows or Linux to be running.</p>
+        <ul class="jobs">
+          <li><h3>Turn it on</h3><p>Even after it's shut down, as long as it has power and a network cable.</p></li>
+          <li><h3>Change BIOS settings</h3><p>Restart it into BIOS setup, and use the menus with your own keyboard.</p></li>
+          <li><h3>Unlock its disk</h3><p>Type the password it asks for before Windows or Linux can load.</p></li>
+          <li><h3>Find out why it crashed</h3><p>Read the error on its screen, then restart it.</p></li>
+        </ul>
+        <p class="small">If you know IPMI or iLO from servers, it's the same idea in an office PC.</p>
       </section>
 
       <section class="band raised" aria-labelledby="check">
@@ -104,13 +102,13 @@
         <h2 id="inside">Made for the Mac</h2>
         <ul class="more">
           <li><h3>All your computers in one list</h3><p>See which are on, and open each screen in its own window or tab.</p></li>
-          <li><h3>Turn it on, off or restart it</h3><p>Some can also start straight into BIOS setup. KVMate always asks first.</p></li>
+          <li><h3>Finds your computers</h3><p>KVMate can look for computers with AMT on your network.</p></li>
           <li><h3>Copy text off the screen</h3><p>Select an error message and copy it, even in BIOS setup.</p></li>
           <li><h3>A text console</h3><p>Serial over LAN, for Linux servers and other systems that use the serial port.</p></li>
           <li><h3>No display connected?</h3><p>Many PCs then show a black screen. A checkup tells you, and a small plug that acts as a display fixes it.</p></li>
           <li><h3>Coming from MeshCommander?</h3><p>Import your list of computers. You type the passwords again.</p></li>
         </ul>
-        <p class="intro also">It also finds computers on your network, shows their hardware and logs, works with Shortcuts and Siri, and changes AMT's own settings.</p>
+        <p class="intro also">It also shows their hardware and logs, works with Shortcuts and Siri, and changes AMT's own settings.</p>
         <ul class="steps">
 {{ features }}
         </ul>
@@ -124,7 +122,7 @@
 
       <section class="band" aria-labelledby="get">
         <h2 id="get">Get KVMate</h2>
-        <p class="intro">It's free, with no account, for macOS 15 or later. Paste the command into Terminal if you have <a href="https://brew.sh">Homebrew</a>, or <a href="https://github.com/s7i-labs/homebrew-tap/releases">download the app</a>. It's coming soon to the App Store.</p>
+        <p class="intro">It's free, with no account, for macOS 15 or later. Paste the command into Terminal if you have <a href="https://brew.sh">Homebrew</a>, or <a href="https://releases.kvmate.s7i.dev/kvmate/stable/KVMate.dmg">download the app</a>. It's coming soon to the App Store.</p>
         <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
       </section>
 

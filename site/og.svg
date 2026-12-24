@@ -2,8 +2,7 @@
   <!-- The picture people see when they share a link. kit/site images turns it into public/og.png. -->
   <rect width="1200" height="630" fill="#FFFFFF"/>
   <text x="90" y="150" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="40" font-weight="700" fill="#0060C7">KVMate</text>
-  <text x="87" y="280" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="82" font-weight="700" fill="#1D1D1F">Your PC may already</text>
-  <text x="87" y="372" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="82" font-weight="700" fill="#1D1D1F">have a built-in KVM</text>
-  <text x="89" y="456" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="44" fill="#1D1D1F">KVMate makes it easy to use from your Mac</text>
-  <text x="90" y="556" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="34" fill="#515154">For computers with Intel AMT</text>
+  <text x="87" y="280" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="82" font-weight="700" fill="#1D1D1F">Use the KVM built into</text>
+  <text x="87" y="372" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="82" font-weight="700" fill="#1D1D1F">your Intel AMT PC</text>
+  <text x="90" y="470" font-family="-apple-system, Helvetica Neue, sans-serif" font-size="34" fill="#515154">A free Mac app</text>
 </svg>

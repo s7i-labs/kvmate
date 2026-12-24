@@ -92,7 +92,6 @@ li + li { margin-top: 0.75rem; }
 .pitch { padding-block: clamp(3.5rem, 9vw, 7.5rem) clamp(4rem, 8vw, 7rem); text-align: center; }
 .hero h1 { max-width: 20em; margin-inline: auto; font-size: clamp(1.9rem, 4vw, 3rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
 .hero p { margin-inline: auto; }
-.hero .easy { max-width: 30rem; margin-block: 1rem 0; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; text-wrap: balance; }
 .brew { margin-block: 2.5rem 0; }
 .brew code { display: inline-block; max-width: 100%; padding: 0.8rem 1.25rem; border-radius: 14px; background: var(--signal); color: var(--on-signal); font: 500 1rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 .brew span { white-space: nowrap; }
@@ -103,11 +102,11 @@ li + li { margin-top: 0.75rem; }
 .pair picture:first-child { grid-column: 1 / 9; }
 .pair picture:last-child { grid-column: 4 / 13; margin-top: 21%; }
 
-/* What you can do at each stage: a row, or a column on phones */
-.stages { display: grid; margin: 3.5rem 0 0; padding: 0; list-style: none; border-radius: 18px; overflow: hidden; background: var(--field); }
-.stages li { margin: 0; padding: 1rem 1.25rem; }
-.stages h3 { margin: 0 0 0.2rem; color: var(--on-field-soft); font-size: 0.9375rem; font-weight: 400; }
-.stages p { margin: 0; color: var(--on-field); font-size: 1.1875rem; font-weight: 600; line-height: 1.25; }
+/* Four jobs: two by two, or a column on phones */
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.25rem; margin: 3.5rem 0 0; padding: 0; list-style: none; }
+.jobs li { margin: 0; padding: clamp(1.5rem, 3vw, 2.25rem); border-radius: 18px; background: var(--field); }
+.jobs h3 { color: var(--on-field); font-size: 1.25rem; }
+.jobs p { margin: 0; color: var(--on-field-soft); }
 
 .plan { display: grid; gap: 2.5rem 3.5rem; margin: 3.5rem 0 0; padding: 0; list-style: none; }
 .plan li, .more li { margin: 0; }
@@ -136,8 +135,6 @@ li + li { margin-top: 0.75rem; }
 
 @media (min-width: 48rem) {
   .plan { grid-template-columns: repeat(3, 1fr); }
-  .stages { grid-template-columns: repeat(5, 1fr); }
-  .stages li { padding: 1.5rem 1.25rem; }
 }
 
 @media (min-width: 56rem) {

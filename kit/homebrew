@@ -3,7 +3,10 @@
 #
 #   kit/homebrew build      app, disk image and cask, into build/homebrew. Nothing leaves this Mac
 #   kit/homebrew notarize   sends the disk image to Apple's notary service, staples the answer and updates the cask
-#   kit/homebrew publish    puts the disk image on a release of s7i-labs/homebrew-tap, then the cask and README line
+#   kit/homebrew publish    puts the disk image in the bucket, then the cask and README line in s7i-labs/homebrew-tap
+#
+# The bucket is laid out like Aero's. A version's file never changes once it's there. The two files that do, KVMate.dmg
+# (the newest, for the website's link) and update.json (for Homebrew's livecheck), go last.
 #
 # Ask the owner before notarize and publish. Run inside `nix develop`.
 set -euo pipefail
@@ -12,6 +15,8 @@ version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
 out=build/homebrew
 dmg=$out/KVMate-$version.dmg
 tap=s7i-labs/homebrew-tap
+bucket=kvmate-releases
+feed=https://releases.kvmate.s7i.dev/kvmate/stable
 
 cask() {
   cat >"$out/kvmate.rb" <<EOF
@@ -19,16 +24,16 @@ cask "kvmate" do
   version "$version"
   sha256 "$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
 
-  url "https://github.com/$tap/releases/download/kvmate-#{version}/KVMate-#{version}.dmg",
-      verified: "github.com/$tap/"
+  url "$feed/#{version}/KVMate-#{version}.dmg"
   name "KVMate"
   desc "Screen, keyboard and power of computers with Intel AMT"
   homepage "https://kvmate.s7i.dev/"
 
   livecheck do
-    url :url
-    regex(/^kvmate[._-]v?(\d+(?:\.\d+)+)\$/i)
-    strategy :github_releases
+    url "$feed/update.json"
+    strategy :json do |json|
+      json["version"]
+    end
   end
 
   depends_on macos: :sequoia
@@ -41,6 +46,12 @@ cask "kvmate" do
   ]
 end
 EOF
+}
+
+# put <file> <path under kvmate/stable> <type> <cache>
+put() {
+  op plugin run -- wrangler r2 object put "$bucket/kvmate/stable/$2" --remote \
+    --file "$1" --content-type "$3" --cache-control "$4"
 }
 
 case "${1:-}" in
@@ -67,7 +78,19 @@ notarize)
   ;;
 publish)
   xcrun stapler validate "$dmg"
-  gh release create "kvmate-$version" "$dmg" --repo "$tap" --title "KVMate $version" --notes "KVMate $version for macOS 15 or later."
+  sha=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
+  file=$version/KVMate-$version.dmg
+  # Never replace a version that's out: its cask names the old checksum
+  case $(curl -s -o "$out/live.dmg" -w '%{http_code}' "$feed/$file") in
+  404) put "$dmg" "$file" application/x-apple-diskimage "public, max-age=31536000, immutable" ;;
+  200) ;;
+  *) echo "Can't tell whether $feed/$file is there" && exit 1 ;;
+  esac
+  curl -sf -o "$out/live.dmg" "$feed/$file"
+  [ "$(shasum -a 256 "$out/live.dmg" | cut -d' ' -f1)" = "$sha" ] || { echo "$file there is a different build" && exit 1; }
+  put "$dmg" KVMate.dmg application/x-apple-diskimage "public, max-age=300"
+  printf '{ "version": "%s", "url": "%s", "sha256": "%s" }\n' "$version" "$feed/$file" "$sha" >"$out/update.json"
+  put "$out/update.json" update.json application/json "public, max-age=300"
   copy=$(mktemp -d)
   gh repo clone "$tap" "$copy" -- --quiet --depth 1
   cp "$out/kvmate.rb" "$copy/Casks/kvmate.rb"
