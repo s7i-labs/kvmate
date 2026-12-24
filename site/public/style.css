@@ -49,7 +49,12 @@ footer {
 }
 
 footer p { margin: 0; }
-footer a + a, nav a + a { margin-left: 1.25rem; }
+footer a + a { margin-left: 1.25rem; }
+/* A menu, so plain words: the underline comes when you point at one, and the page you're on is darker */
+nav { display: flex; gap: 0.5rem; margin-right: -0.75rem; }
+nav a { padding: 0.5rem 0.75rem; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; text-decoration: none; }
+nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+nav a[aria-current] { color: var(--ink); }
 
 main { flex: 1; padding-block: clamp(2rem, 8vh, 4rem); overflow-wrap: break-word; }
 
