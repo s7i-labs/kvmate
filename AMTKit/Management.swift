@@ -4,6 +4,9 @@ public protocol Management: AnyObject, Sendable {
   func network() async throws -> NetworkLink
   func perform(_ action: PowerAction) async throws
   func enableRemoteScreen() async throws
+  func enableConsole() async throws
+  func hardware() async throws -> Hardware
+  func events() async throws -> [HardwareEvent]
   /// Shows a code on the computer's own display. False when consent was already given.
   func requestConsent() async throws -> Bool
   /// False when the code was wrong
@@ -30,4 +33,11 @@ public protocol RemoteScreen: AnyObject, Sendable {
   func press(_ keys: [UInt32])
   func type(_ keys: [UInt32])
   func movePointer(x: Int, y: Int, buttons: UInt8)
+}
+
+/// A connection to a text console. `ConsoleConnection` is the real one.
+public protocol RemoteConsole: AnyObject, Sendable {
+  func start()
+  func stop()
+  func send(_ bytes: [UInt8])
 }

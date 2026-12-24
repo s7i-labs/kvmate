@@ -24,6 +24,9 @@ final class ComputerModel: Identifiable {
     case noLongerEncrypted
   }
 
+  /// What the main window shows of a connected computer
+  enum Tab: CaseIterable { case status, hardware, events }
+
   /// The computer shows a code, and wants it before it shows its screen
   enum Consent: Equatable { case requesting, needsCode, wrongCode }
 
@@ -43,10 +46,18 @@ final class ComputerModel: Identifiable {
   private(set) var isStale = false
   private(set) var security = ConnectionSecurity.plain
   private(set) var consent: Consent?
+  /// What opens once consent is given
+  private(set) var consentPurpose = SessionPurpose.screen
+  /// Read when their tab is opened
+  private(set) var hardware: Hardware?
+  private(set) var events: [HardwareEvent]?
+  private(set) var detailsProblem: String?
+  var tab = Tab.status
   var problem: String?
   var question: Question?
 
   let screen = ScreenModel()
+  let console = ConsoleModel()
   private let passwords: any PasswordStore
   private let ports: AMTPorts
   /// Called with the computer as it was, after it changed
@@ -229,7 +240,12 @@ final class ComputerModel: Identifiable {
     looking?.cancel()
     assistantIsLooking = false
     screen.stop()
+    console.stop()
     consent = nil
+    hardware = nil
+    events = nil
+    detailsProblem = nil
+    tab = .status
     client = nil
     credentials = nil
     phase = .signedOut
@@ -287,6 +303,31 @@ final class ComputerModel: Identifiable {
     await change { try await $0.enableRemoteScreen() }
   }
 
+  func enableConsole() async {
+    await change { try await $0.enableConsole() }
+  }
+
+  /// Reads what the tab shows
+  func loadDetails() async {
+    guard let client else { return }
+    detailsProblem = nil
+    do {
+      switch tab {
+      case .status: break
+      case .hardware:
+        let new = try await client.hardware()
+        if client === self.client { hardware = new }
+      case .events:
+        let new = try await client.events()
+        if client === self.client { events = new }
+      }
+    } catch {
+      if client === self.client, !(error is CancellationError) {
+        detailsProblem = error.localizedDescription
+      }
+    }
+  }
+
   private func change(_ body: (any Management) async throws -> Void) async {
     guard let client, !isWorking else { return }
     isWorking = true
@@ -299,12 +340,21 @@ final class ComputerModel: Identifiable {
     await refresh()
   }
 
-  // MARK: The remote screen
+  // MARK: The remote screen and the text console
 
   func openScreen() {
     guard phase == .connected, consent == nil else { return }
-    guard status.consentRequired == true else { return startScreen() }
+    status.consentRequired == true ? askForConsent(.screen) : startScreen()
+  }
+
+  func openConsole() {
+    guard phase == .connected, consent == nil else { return }
+    status.consentRequiredForAll ? askForConsent(.console) : startConsole()
+  }
+
+  private func askForConsent(_ purpose: SessionPurpose) {
     consent = .requesting
+    consentPurpose = purpose
     withConsent { client in
       if try await client.requestConsent() { return .needsCode }
       return nil
@@ -326,7 +376,7 @@ final class ComputerModel: Identifiable {
     Task { try? await client.cancelConsent() }
   }
 
-  /// Opens the screen once nothing more is needed
+  /// Opens what it's for once nothing more is needed
   private func withConsent(_ step: @escaping (any Management) async throws -> Consent?) {
     guard let client else { return }
     Task {
@@ -334,7 +384,8 @@ final class ComputerModel: Identifiable {
         let next = try await step(client)
         guard client === self.client, consent != nil else { return }
         consent = next
-        if next == nil { startScreen() }
+        guard next == nil else { return }
+        consentPurpose == .screen ? startScreen() : startConsole()
       } catch {
         guard client === self.client else { return }
         consent = nil
@@ -357,15 +408,35 @@ final class ComputerModel: Identifiable {
     }
   }
 
-  func windowOpened() {
-    windowIsOpen = true
-    if screen.phase == .idle { openScreen() }
+  private func startConsole() {
+    guard let credentials, let client else { return }
+    let demo = client as? DemoComputer
+    let (host, security, ports) = (host, security, ports)
+    console.start { onEvent in
+      if let demo { return DemoConsole(computer: demo, onEvent: onEvent) }
+      return ConsoleConnection(
+        host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
+        credentials: credentials, security: security, onEvent: onEvent)
+    }
   }
 
-  func windowClosed() {
-    windowIsOpen = false
-    if consent != nil { cancelConsent() }
-    if !assistantIsLooking { screen.stop() }
+  func windowOpened(_ purpose: SessionPurpose) {
+    switch purpose {
+    case .screen:
+      windowIsOpen = true
+      if screen.phase == .idle { openScreen() }
+    case .console: if console.phase == .idle { openConsole() }
+    }
+  }
+
+  func windowClosed(_ purpose: SessionPurpose) {
+    if consent != nil, consentPurpose == purpose { cancelConsent() }
+    switch purpose {
+    case .screen:
+      windowIsOpen = false
+      if !assistantIsLooking { screen.stop() }
+    case .console: console.stop()
+    }
   }
 
   /// Keeps the screen open for a minute, and then closes it unless a window shows it

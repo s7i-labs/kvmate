@@ -56,8 +56,9 @@ public actor AMTClient: Management {
     status.hostName = try await optional("AMT_GeneralSettings")?["HostName"]
     status.controlMode = try await optional("IPS_HostBasedSetupService")?
       .int("CurrentControlMode").map(ControlMode.init(ips:))
-    status.consentRequired = try await optional("IPS_OptInService")?
-      .int("OptInRequired").map { $0 != 0 }
+    let consent = try await optional("IPS_OptInService")?.int("OptInRequired")
+    status.consentRequired = consent.map { $0 != 0 }
+    status.consentRequiredForAll = consent == Int(UInt32.max)
     if let redirection = try await optional("AMT_RedirectionService") {
       status.redirectionPort = redirection.bool("ListenerEnabled")
       let state = redirection.int("EnabledState")
@@ -70,7 +71,9 @@ public actor AMTClient: Management {
     }
     status.screenTimeout = try await optional("IPS_KVMRedirectionSettingData")?
       .int("SessionTimeout")
-    status.canBootToSetup = try await optional("AMT_BootCapabilities")?.bool("BIOSSetup")
+    let boot = try await optional("AMT_BootCapabilities")
+    status.canBootToSetup = boot?.bool("BIOSSetup")
+    status.bootDevices = BootDevice.allCases.filter { boot?.bool($0.capability) == true }
     status.activeDisplays = try await activeDisplays()
     return status
   }
@@ -101,20 +104,35 @@ public actor AMTClient: Management {
   // MARK: Changes
 
   public func perform(_ action: PowerAction) async throws {
-    if !action.turnsOff { try await prepareBoot(intoSetup: action.intoSetup) }
-    try await invoke(
-      "RequestPowerStateChange", on: "CIM_PowerManagementService",
-      "<r:PowerState>\(action.requestedState)</r:PowerState>"
-        + WSMan.reference(
-          "ManagedElement", to: "CIM_ComputerSystem",
-          ["CreationClassName": "CIM_ComputerSystem", "Name": "ManagedSystem"]))
+    if !action.turnsOff {
+      try await prepareBoot(intoSetup: action.intoSetup, from: action.device)
+    }
+    do {
+      try await invoke(
+        "RequestPowerStateChange", on: "CIM_PowerManagementService",
+        "<r:PowerState>\(action.requestedState)</r:PowerState>"
+          + WSMan.reference(
+            "ManagedElement", to: "CIM_ComputerSystem",
+            ["CreationClassName": "CIM_ComputerSystem", "Name": "ManagedSystem"]))
+    } catch {
+      // It must not start from there some other day
+      if action.device != nil { _ = try? await setBootOrder(nil) }
+      throw error
+    }
+  }
+
+  private func setBootOrder(_ device: BootDevice?) async throws {
+    let source = device.map {
+      WSMan.reference("Source", to: "CIM_BootSourceSetting", ["InstanceID": $0.source])
+    }
+    try await invoke("ChangeBootOrder", on: "CIM_BootConfigSetting", source ?? "")
   }
 
   /// Sets what the next start does. A plain start changes nothing, unless an earlier
   /// request to open BIOS setup was left behind.
-  private func prepareBoot(intoSetup: Bool) async throws {
+  private func prepareBoot(intoSetup: Bool, from device: BootDevice?) async throws {
     let current = try await get("AMT_BootSettingData")
-    if !intoSetup && current.bool("BIOSSetup") != true { return }
+    if !intoSetup && device == nil && current.bool("BIOSSetup") != true { return }
 
     // AMT rejects a Put with the properties it only reports
     var settings = current
@@ -138,15 +156,16 @@ public actor AMTClient: Management {
     }
     settings["BIOSSetup"] = intoSetup ? "true" : "false"
 
-    try await invoke("ChangeBootOrder", on: "CIM_BootConfigSetting", "")
+    try await setBootOrder(nil)
     _ = try await send(.put(settings), to: "AMT_BootSettingData")
-    if intoSetup {
+    if intoSetup || device != nil {
       try await invoke(
         "SetBootConfigRole", on: "CIM_BootService",
         WSMan.reference(
           "BootConfigSetting", to: "CIM_BootConfigSetting",
           ["InstanceID": "Intel(r) AMT: Boot Configuration 0"]) + "<r:Role>1</r:Role>")
     }
+    if let device { try await setBootOrder(device) }
   }
 
   /// Turns on the redirection port and the remote screen, and leaves other features as they are
@@ -167,6 +186,26 @@ public actor AMTClient: Management {
     guard Self.screenEnabled(try await get("CIM_KVMRedirectionSAP")) else {
       throw AMTError.notApplied("the remote screen is still off")
     }
+  }
+
+  /// Turns on the redirection port and Serial over LAN, and leaves other features as they are
+  public func enableConsole() async throws {
+    let before = try await get("AMT_RedirectionService")
+    guard let state = before.int("EnabledState") else { throw AMTError.invalidReply }
+    if state & 2 == 0 {
+      try await invoke(
+        "RequestStateChange", on: "AMT_RedirectionService",
+        "<r:RequestedState>\(32768 | state & 1 | 2)</r:RequestedState>")
+    }
+    var redirection = try await get("AMT_RedirectionService")
+    if redirection.bool("ListenerEnabled") != true {
+      redirection["ListenerEnabled"] = "true"
+      _ = try await send(.put(redirection), to: "AMT_RedirectionService")
+      redirection = try await get("AMT_RedirectionService")
+    }
+    guard redirection.bool("ListenerEnabled") == true,
+      redirection.int("EnabledState").map({ $0 & 2 != 0 }) == true
+    else { throw AMTError.notApplied("Serial over LAN is still off") }
   }
 
   // MARK: Consent
@@ -203,7 +242,7 @@ public actor AMTClient: Management {
   }
 
   /// Nil when this AMT doesn't have the class
-  private func optional(_ className: String) async throws -> WSMan.Instance? {
+  func optional(_ className: String) async throws -> WSMan.Instance? {
     do {
       return try await get(className)
     } catch AMTError.refused, AMTError.http, AMTError.invalidReply {
@@ -211,7 +250,7 @@ public actor AMTClient: Management {
     }
   }
 
-  private func optionalList(_ className: String) async throws -> [WSMan.Instance] {
+  func optionalList(_ className: String) async throws -> [WSMan.Instance] {
     do {
       return try await enumerate(className)
     } catch AMTError.refused, AMTError.http, AMTError.invalidReply {
@@ -235,12 +274,16 @@ public actor AMTClient: Management {
     throw AMTError.invalidReply
   }
 
-  private func invoke(_ method: String, on className: String, _ arguments: String) async throws {
+  @discardableResult
+  func invoke(_ method: String, on className: String, _ arguments: String) async throws
+    -> WSMan.Instance
+  {
     let body = try await send(.invoke(method: method, arguments: arguments), to: className)
-    guard let value = body["\(method)_OUTPUT", "ReturnValue"].flatMap({ Int($0.text) }) else {
-      throw AMTError.invalidReply
-    }
+    guard let output = body["\(method)_OUTPUT"].map(WSMan.Instance.init),
+      let value = output.int("ReturnValue")
+    else { throw AMTError.invalidReply }
     if value != 0 { throw AMTError.methodFailed(method, code: value) }
+    return output
   }
 
   private func send(_ operation: WSMan.Operation, to className: String) async throws -> XMLNode {

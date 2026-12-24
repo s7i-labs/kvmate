@@ -28,6 +28,12 @@ struct HelpView: View {
         + "changed it. This isn't the password of the system that runs on the computer."
     ),
     (
+      "Find computers",
+      "Choose Find Computers in the File menu to look for AMT on the network this Mac is on. It "
+        + "asks up to 253 nearby addresses whether they answer on AMT's ports, and sends no "
+        + "password. VPNs aren't searched."
+    ),
+    (
       "The question about trust",
       "AMT makes its own certificate, so the first connection asks whether to trust it. The app "
         + "remembers your answer and warns you if the certificate changes."
@@ -46,7 +52,20 @@ struct HelpView: View {
     (
       "Power",
       "Shut Down and Restart ask the system to stop properly. They appear when AMT offers them. "
-        + "The Force actions cut the computer off at once, and unsaved work is lost."
+        + "The Force actions cut the computer off at once, and unsaved work is lost. Start Once "
+        + "From starts it from the network or a disk a single time, if AMT offers that."
+    ),
+    (
+      "Text console",
+      "This shows text that the computer sends to its serial port, which AMT carries over the "
+        + "network (Serial over LAN). It stays empty until the system uses that port. On Linux, "
+        + "add console=ttyS4,115200 to the kernel's options and turn on a login there. The number "
+        + "after ttyS differs between computers."
+    ),
+    (
+      "Hardware and events",
+      "Hardware lists what the computer reported when it last started. Events are what its BIOS "
+        + "and sensors told AMT, such as a failed start. Times are matched to this Mac's clock."
     ),
     (
       "Do Not Disturb",

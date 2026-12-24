@@ -60,6 +60,11 @@ extension [UInt8] {
     append(u16: Int(value & 0xFFFF))
   }
 
+  mutating func append(u16le value: Int) {
+    append(UInt8(truncatingIfNeeded: value))
+    append(UInt8(truncatingIfNeeded: value >> 8))
+  }
+
   mutating func append(u32le value: UInt32) {
     for shift in stride(from: UInt32(0), to: 32, by: 8) {
       append(UInt8(truncatingIfNeeded: value >> shift))

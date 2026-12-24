@@ -28,7 +28,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 S7I Labs LLC</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connects to the computer you choose, on this network.</string>
+	<string>Connects to the computer you choose, and finds computers with Intel AMT when you ask.</string>
 	<!-- Some AMT versions only speak plain HTTP, at an address you type in. The app says so. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

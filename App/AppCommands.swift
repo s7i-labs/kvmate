@@ -15,6 +15,8 @@ struct AppCommands: Commands {
   var body: some Commands {
     CommandGroup(replacing: .newItem) { FileItems(library: library) }
     SidebarCommands()
+    // Find, for the text console
+    TextEditingCommands()
     CommandGroup(before: .toolbar) { SizeItem() }
     CommandMenu("Computer") { ComputerItems(library: library) }
     CommandGroup(replacing: .help) { HelpItems() }
@@ -32,6 +34,10 @@ private struct FileItems: View {
       library.add()
     }
     .keyboardShortcut("n")
+    Button("Find Computers…", systemImage: "network") {
+      openWindow(id: MainView.window)
+      library.isFinding = true
+    }
     Button("Open Demo", systemImage: "play.desktopcomputer") {
       openWindow(id: MainView.window)
       library.showDemo()
@@ -74,6 +80,11 @@ private struct ComputerItems: View {
     }
     .keyboardShortcut("o")
     .disabled(model?.phase != .connected || model?.status.screenReady != true)
+    Button("Open Text Console", systemImage: "terminal") {
+      if let model { openWindow(id: ConsoleWindow.id, value: model.id) }
+    }
+    .keyboardShortcut("o", modifiers: [.command, .shift])
+    .disabled(model?.phase != .connected || model?.status.consoleReady != true)
     Divider()
     if let screen {
       ViewOnlyToggle(screen: screen).keyboardShortcut("l")

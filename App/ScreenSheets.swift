@@ -4,11 +4,30 @@ import UniformTypeIdentifiers
 
 /// Shows the text before it is typed: a line break in the wrong place can run a command
 struct TypeTextSheet: View {
-  let screen: ScreenModel
   @State var text: String
+  private let canType: (Character) -> Bool
+  private let isReady: () -> Bool
+  private let type: (String) -> Void
+  private let note: String
   @Environment(\.dismiss) private var dismiss
 
-  private var skipped: Int { text.count { Key.typing($0) == nil } }
+  init(screen: ScreenModel, text: String) {
+    _text = State(initialValue: text)
+    canType = { Key.typing($0) != nil }
+    isReady = { screen.acceptsInput }
+    type = screen.type
+    note = "It's typed as on a US keyboard. Each line break presses Enter."
+  }
+
+  init(console: ConsoleModel, text: String) {
+    _text = State(initialValue: text)
+    canType = { _ in true }
+    isReady = { console.phase == .live }
+    type = console.type
+    note = "Each line break presses Enter."
+  }
+
+  private var skipped: Int { text.count { !canType($0) } }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -18,8 +37,7 @@ struct TypeTextSheet: View {
         .frame(width: 440, height: 160)
         .border(.separator)
         .accessibilityLabel("Text to type")
-      Text("It's typed as on a US keyboard. Each line break presses Enter.")
-        .font(.callout)
+      Text(note).font(.callout)
       if skipped > 0 {
         WarningLabel(
           skipped == 1
@@ -31,12 +49,12 @@ struct TypeTextSheet: View {
         Spacer()
         Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
         Button("Type") {
-          screen.type(text)
+          type(text)
           dismiss()
         }
         .keyboardShortcut(.return, modifiers: .command)
         .buttonStyle(.borderedProminent)
-        .disabled(!text.contains { Key.typing($0) != nil } || !screen.acceptsInput)
+        .disabled(!text.contains(where: canType) || !isReady())
       }
     }
     .padding(20)

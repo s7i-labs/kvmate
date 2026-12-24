@@ -7,12 +7,18 @@ SEE AND CONTROL
 • Use your keyboard and mouse, with menus for keys such as Ctrl-Alt-Del, F1 to F12 and the Windows key
 • Paste text, and check it before it's typed
 • Copy or save a picture of the screen
+• Open a text console, for systems that use the serial port
 
 POWER
 • Turn a computer on, force it off or force it to restart
-• Start it straight into BIOS setup, where it allows that
+• Start it straight into BIOS setup, or once from the network or a disk, where it allows that
 • Ask the system to shut down or restart properly, where the computer offers it
 • Every power action asks you first
+
+FIND AND CHECK
+• Find computers with AMT on your network
+• See the model, serial number, processor, memory and disks
+• Read the events its hardware recorded, such as a failed start
 
 SAFE BY DESIGN
 • Connects straight from your Mac to the computer, with no account

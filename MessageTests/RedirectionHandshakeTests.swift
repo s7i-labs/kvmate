@@ -9,14 +9,17 @@ final class RedirectionHandshakeTests: XCTestCase {
     [0x14, 1, 0, 0, 4, 13, 0, 0, 0, 1] + Array("r".utf8) + [5] + Array("nonce".utf8) + [4]
     + Array("auth".utf8)
 
-  private func handshake() -> RedirectionHandshake {
+  private func handshake(_ service: RedirectionHandshake.Service = .screen)
+    -> RedirectionHandshake
+  {
     RedirectionHandshake(
-      credentials: Credentials(username: "admin", password: "secret"), cnonce: "cn")
+      service, credentials: Credentials(username: "admin", password: "secret"), cnonce: "cn")
   }
 
   func testMessages() throws {
     var handshake = handshake()
-    XCTAssertEqual(RedirectionHandshake.start, [0x10, 1, 0, 0, 0x4B, 0x56, 0x4D, 0x52])
+    XCTAssertEqual(
+      RedirectionHandshake.Service.screen.start, [0x10, 1, 0, 0, 0x4B, 0x56, 0x4D, 0x52])
     XCTAssertEqual(
       try handshake.receive(accepted), [.send([0x13, 0, 0, 0, 0, 0, 0, 0, 0])])
     XCTAssertEqual(
@@ -49,6 +52,25 @@ final class RedirectionHandshakeTests: XCTestCase {
       [.send([0x40, 0, 0, 0, 0, 0, 0, 0])])
     XCTAssertEqual(
       try handshake.receive([0x41, 0, 0, 0, 0, 0, 0, 0, 7, 8]), [.finished(rest: [7, 8])])
+  }
+
+  func testSerialSettings() throws {
+    XCTAssertEqual(
+      RedirectionHandshake.Service.serial.start, [0x10, 0, 0, 0, 0x53, 0x4F, 0x4C, 0x20])
+    var handshake = handshake(.serial)
+    _ = try handshake.receive(accepted + kinds + challenge)
+    XCTAssertEqual(
+      try handshake.receive([0x14, 0, 0, 0, 4, 0, 0, 0, 0]),
+      [
+        .send([
+          0x20, 0, 0, 0, 1, 0, 0, 0, 0x10, 0x27, 100, 0, 0, 0, 0x10, 0x27, 100, 0, 0, 0, 0, 0, 0, 0,
+        ])
+      ])
+    XCTAssertEqual(
+      try handshake.receive([0x21] + [UInt8](repeating: 0, count: 22) + [0x2A, 1]),
+      [
+        .send([0x27, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0x1B, 0, 0, 0]), .finished(rest: [0x2A, 1]),
+      ])
   }
 
   func testOneByteAtATime() throws {

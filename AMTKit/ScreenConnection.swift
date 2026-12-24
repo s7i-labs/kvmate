@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import os
 
 /// One remote screen session over TCP (redirection port 16995 with TLS, or 16994 without).
@@ -18,19 +17,14 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
   }
 
   private static let log = Logger(subsystem: "dev.s7i.kvmate", category: "screen")
-  private static let handshakeTimeout = 15.0
   private static let keepAliveInterval = 30.0
 
-  private let queue = DispatchQueue(label: "amt-screen")
-  private let connection: NWConnection
-  private let trust: TrustCheck
+  private let link: RedirectionLink
   private let onEvent: @Sendable (Event) -> Void
-  private var handshake: RedirectionHandshake?
+  private var queue: DispatchQueue { link.queue }
   private var session: ScreenSession
   private var isReady = false
-  private var isClosed = false
   private var reportedDamage = false
-  private var timer: DispatchSourceTimer?
   private var pointer: (x: Int, y: Int, buttons: UInt8)?
   private var sentButtons: UInt8 = 0
 
@@ -40,51 +34,29 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     controlsCompression: Bool = false,
     onEvent: @escaping @Sendable (Event) -> Void
   ) {
-    let options = NWProtocolTCP.Options()
-    options.noDelay = true
-    options.connectionTimeout = 8
-    // Notices when the other end is gone without a word
-    options.enableKeepalive = true
-    options.keepaliveIdle = 5
-    options.keepaliveInterval = 3
-    options.keepaliveCount = 3
-    trust = TrustCheck(security)
-    let port = port ?? (security.isEncrypted ? Self.secureRedirectionPort : Self.redirectionPort)
-    connection = NWConnection(
-      host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(clamping: port))!,
-      using: .amt(options, tls: security.isEncrypted ? trust : nil, queue: queue))
-    handshake = RedirectionHandshake(credentials: credentials)
+    link = RedirectionLink(
+      .screen, host: host, port: port, credentials: credentials, security: security)
     session = ScreenSession(controlsCompression: controlsCompression)
     self.onEvent = onEvent
   }
 
   public func start() {
     queue.async { [self] in
-      connection.stateUpdateHandler = { [weak self] state in
-        guard let self else { return }
-        switch state {
-        case .ready:
-          send(RedirectionHandshake.start)
-          receive()
-        case .waiting(let error), .failed(let error):
-          if let fingerprint = trust.rejected {
-            close(.untrusted(fingerprint))
-          } else {
-            close(.unreachable(error.localizedDescription))
-          }
-        default: break
-        }
+      link.onData = { [weak self] in try self?.handle($0) }
+      link.onClose = { [weak self] in
+        self?.ended()
+        self?.onEvent(.closed($0))
       }
-      setTimer(after: Self.handshakeTimeout) { [weak self] in
-        self?.close(.connectionLost("AMT stopped answering."))
-      }
-      connection.start(queue: queue)
+      link.start()
     }
   }
 
   /// Ends the session without an event
   public func stop() {
-    queue.async { [self] in finish() }
+    queue.async { [self] in
+      ended()
+      link.stop()
+    }
   }
 
   public func send(key: UInt32, down: Bool) {
@@ -134,46 +106,18 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
   }
 
   private func flushPointer() {
-    guard let pointer, !isClosed else { return }
+    guard let pointer, isReady else { return }
     self.pointer = nil
     sentButtons = pointer.buttons
     send(ScreenSession.pointer(x: pointer.x, y: pointer.y, buttons: pointer.buttons))
   }
 
-  private func receive() {
-    connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 18) {
-      [weak self] data, _, isComplete, error in
-      guard let self, !isClosed else { return }
-      do {
-        if let data { try handle([UInt8](data)) }
-      } catch {
-        return close(error as? AMTError ?? .invalidReply)
-      }
-      if let error { return close(.connectionLost(error.localizedDescription)) }
-      if isComplete { return close(.connectionLost("AMT closed it.")) }
-      receive()
-    }
-  }
-
   private func handle(_ bytes: [UInt8]) throws {
-    var bytes = bytes
-    if handshake != nil {
-      var rest: [UInt8]?
-      for step in try handshake!.receive(bytes) {
-        switch step {
-        case .send(let message): send(message)
-        case .finished(let remaining): rest = remaining
-        }
-      }
-      guard let rest else { return }
-      handshake = nil
-      bytes = rest
-    }
     let output = try session.receive(bytes)
     if !output.send.isEmpty { send(output.send) }
     if output.ready {
       isReady = true
-      setTimer(after: Self.keepAliveInterval, repeating: true) { [weak self] in
+      link.setTimer(after: Self.keepAliveInterval, repeating: true) { [weak self] in
         guard let self, session.hasDataChannel else { return }
         send(ScreenSession.keepAlive)
       }
@@ -186,26 +130,7 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     if output.updated { onEvent(.frame(session.framebuffer)) }
   }
 
-  private func send(_ bytes: [UInt8]) {
-    connection.send(content: Data(bytes), completion: .idempotent)
-  }
-
-  private func setTimer(
-    after seconds: Double, repeating: Bool = false, _ action: @escaping () -> Void
-  ) {
-    timer?.cancel()
-    let new = DispatchSource.makeTimerSource(queue: queue)
-    new.schedule(deadline: .now() + seconds, repeating: repeating ? seconds : .infinity)
-    new.setEventHandler(handler: action)
-    new.resume()
-    timer = new
-  }
-
-  private func close(_ error: AMTError) {
-    if isClosed { return }
-    finish()
-    onEvent(.closed(error))
-  }
+  private func send(_ bytes: [UInt8]) { link.send(bytes) }
 
   /// Counts only, never what the tiles show
   private func logCounts() {
@@ -218,13 +143,8 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
       """)
   }
 
-  private func finish() {
+  private func ended() {
     if isReady { logCounts() }
-    isClosed = true
     isReady = false
-    timer?.cancel()
-    timer = nil
-    connection.stateUpdateHandler = nil
-    connection.cancel()
   }
 }

@@ -11,7 +11,10 @@ enum WSMan {
 
     init(_ node: XMLNode) {
       name = node.name
-      properties = node.children.filter { !$0.isNil }.map { ($0.name, $0.text) }
+      properties = node.children.filter { !$0.isNil }.map {
+        // Dates are one level further down
+        ($0.name, $0.children.count == 1 ? $0.children[0].text : $0.text)
+      }
     }
 
     subscript(name: String) -> String? {

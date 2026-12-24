@@ -33,6 +33,17 @@ final class LibraryTests: XCTestCase {
     XCTAssertTrue(isTrue())
   }
 
+  func testAddsAFoundComputerOnce() throws {
+    try save([computer("192.168.1.5")])
+    let library = library()
+    library.add("192.168.1.5")
+    XCTAssertEqual(library.computers.count, 1)
+    library.add("192.168.1.6")
+    XCTAssertEqual(library.computers.count, 2)
+    XCTAssertEqual(library[library.selection]?.host, "192.168.1.6")
+    XCTAssertEqual(library.computers[0].host, "192.168.1.5")
+  }
+
   func testStartsWithAnEmptyComputer() {
     let library = library()
     XCTAssertEqual(library.computers.count, 1)

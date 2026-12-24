@@ -6,15 +6,7 @@ import Observation
 /// The remote screen: one connection at a time, opened again when it drops
 @MainActor @Observable
 final class ScreenModel {
-  enum Phase: Equatable {
-    case idle
-    case connecting
-    case live
-    case reconnecting(reason: String, attempt: Int)
-    case failed(String)
-  }
-
-  private(set) var phase = Phase.idle
+  private(set) var phase = SessionPhase.idle
   /// The last picture stays while reconnecting
   private(set) var image: CGImage?
   private(set) var frame: Framebuffer?
@@ -96,17 +88,15 @@ final class ScreenModel {
     case .closed(let error):
       connection = nil
       showsDisplayHint = false
-      switch error {
-      case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable, .untrusted:
-        // Trying again wouldn't help
+      guard error.isWorthRetrying else {
         phase = .failed(error.localizedDescription)
-      default:
-        attempt += 1
-        phase = .reconnecting(reason: error.localizedDescription, attempt: attempt)
-        retry = Task {
-          try? await Task.sleep(for: .seconds(min(1 + attempt, 5)))
-          if !Task.isCancelled { open() }
-        }
+        return
+      }
+      attempt += 1
+      phase = .reconnecting(reason: error.localizedDescription, attempt: attempt)
+      retry = Task {
+        try? await Task.sleep(for: .seconds(min(1 + attempt, 5)))
+        if !Task.isCancelled { open() }
       }
     }
   }

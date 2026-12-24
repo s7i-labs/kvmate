@@ -30,6 +30,7 @@ final class AMTClientTests: XCTestCase {
     expected.serialOverLAN = true
     expected.storageRedirection = true
     expected.canBootToSetup = true
+    expected.bootDevices = [.network, .disk]
     expected.canShutDown = true
     expected.canRestart = true
     expected.screenTimeout = 3
@@ -117,7 +118,7 @@ final class AMTClientTests: XCTestCase {
     XCTAssertEqual(
       calls,
       [
-        "ChangeBootOrder CIM_BootConfigSetting", "Put AMT_BootSettingData",
+        "ChangeBootOrder CIM_BootConfigSetting", "boot from usual", "Put AMT_BootSettingData",
         "SetBootConfigRole CIM_BootService", "RequestPowerStateChange CIM_PowerManagementService",
         "power 10",
       ])

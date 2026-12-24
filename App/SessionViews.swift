@@ -1,0 +1,115 @@
+import AMTKit
+import SwiftUI
+
+/// Where a remote screen or a text console stands
+enum SessionPhase: Equatable {
+  case idle
+  case connecting
+  case live
+  case reconnecting(reason: String, attempt: Int)
+  case failed(String)
+}
+
+/// The two things that open in a window of their own
+enum SessionPurpose { case screen, console }
+
+extension AMTError {
+  var isWorthRetrying: Bool {
+    switch self {
+    case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable, .untrusted: false
+    default: true
+    }
+  }
+}
+
+/// Says why there is nothing to see yet
+struct SessionOverlay: View {
+  let model: ComputerModel
+  let phase: SessionPhase
+  let purpose: SessionPurpose
+  let open: () -> Void
+
+  private var name: String { purpose == .screen ? "remote screen" : "text console" }
+
+  var body: some View {
+    switch phase {
+    case .live: EmptyView()
+    case .idle:
+      if model.phase != .connected {
+        message("Not connected", "Connect in the main window first.")
+      } else if model.consent == nil {
+        message("The \(name) is closed", nil) { Button("Open", action: open) }
+      }
+    case .connecting:
+      message("Connecting…", nil, isBusy: true)
+    case .reconnecting(let reason, let attempt):
+      message(
+        "Reconnecting…",
+        "\(reason)\nThis is normal while the computer restarts. Attempt \(attempt).", isBusy: true)
+    case .failed(let reason):
+      message("The \(name) isn't available", reason) { Button("Try Again", action: open) }
+    }
+  }
+
+  private func message(
+    _ title: String, _ detail: String?, isBusy: Bool = false,
+    @ViewBuilder action: () -> some View = { EmptyView() }
+  ) -> some View {
+    VStack(spacing: 10) {
+      if isBusy { ProgressView() }
+      Text(title).font(.headline)
+      if let detail { Text(detail).multilineTextAlignment(.center) }
+      action()
+    }
+    .padding(24)
+    .frame(maxWidth: 420)
+    .floating(cornerRadius: 16)
+  }
+}
+
+struct EncryptionItem: ToolbarContent {
+  let model: ComputerModel
+
+  var body: some ToolbarContent {
+    if !model.computer.isDemo {
+      // Glass behind it would make it look like a button
+      if #available(macOS 26, *) {
+        ToolbarItem { label }.sharedBackgroundVisibility(.hidden)
+      } else {
+        ToolbarItem { label }
+      }
+    }
+  }
+
+  private var label: some View {
+    EncryptionLabel(isEncrypted: model.security.isEncrypted)
+      .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+  }
+}
+
+extension View {
+  /// For messages that float over a remote screen or console, which are mostly dark
+  @ViewBuilder func floating(cornerRadius: CGFloat) -> some View {
+    if #available(macOS 26, *) {
+      glassEffect(in: .rect(cornerRadius: cornerRadius)).environment(\.colorScheme, .dark)
+    } else {
+      background(.regularMaterial, in: .rect(cornerRadius: cornerRadius))
+        .environment(\.colorScheme, .dark)
+    }
+  }
+
+  /// Asks for the code in the window that needs it
+  func consentSheet(
+    _ model: ComputerModel, for purpose: SessionPurpose, onCancel: @escaping () -> Void
+  ) -> some View {
+    sheet(
+      isPresented: Binding(
+        get: { model.consent != nil && model.consentPurpose == purpose }, set: { _ in })
+    ) {
+      ConsentSheet(model: model) {
+        model.cancelConsent()
+        onCancel()
+      }
+    }
+  }
+}

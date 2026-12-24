@@ -8,6 +8,8 @@ final class Library {
   var selection: Computer.ID?
   /// Waiting for the person to agree
   var removing: ComputerModel?
+  /// The search for computers is on screen
+  var isFinding = false
 
   private let settings: UserDefaults
   private let passwords: any PasswordStore
@@ -46,6 +48,21 @@ final class Library {
   func add() {
     let empty = computers.first { $0.computer.host.isEmpty && !$0.computer.isDemo }
     selection = (empty ?? append(Computer())).id
+  }
+
+  /// The saved computer with this address
+  func computer(at address: String) -> ComputerModel? {
+    computers.first { $0.computer.host == address && !$0.computer.isDemo }
+  }
+
+  /// Shows the computer with this address, or an empty one with the address filled in
+  func add(_ address: String) {
+    if let model = computer(at: address) {
+      selection = model.id
+    } else {
+      add()
+      self[selection]?.host = address
+    }
   }
 
   func showDemo() {

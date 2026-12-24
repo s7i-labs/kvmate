@@ -1,24 +1,36 @@
-/// Opens a remote screen session on AMT's redirection port (16994): picks the KVM service,
-/// signs in with digest, and then hands the connection over to the screen protocol.
+/// Opens a session on AMT's redirection port (16994): picks the service, signs in with digest,
+/// and then hands the connection over to the service's own protocol.
 ///
 /// Ported from amt-redir-ws-0.1.0.js in MeshCentral (see NOTICE).
 struct RedirectionHandshake {
+  enum Service {
+    case screen, serial
+
+    var start: [UInt8] {
+      switch self {
+      case .screen: [0x10, 0x01, 0x00, 0x00] + Array("KVMR".utf8)
+      case .serial: [0x10, 0x00, 0x00, 0x00] + Array("SOL ".utf8)
+      }
+    }
+  }
+
   enum Step: Equatable {
     case send([UInt8])
-    /// Signed in. `rest` already belongs to the screen protocol.
+    /// Signed in. `rest` already belongs to the service.
     case finished(rest: [UInt8])
   }
 
-  static let start: [UInt8] = [0x10, 0x01, 0x00, 0x00] + Array("KVMR".utf8)
   private static let path = "/RedirectionService"
   private static let digest: UInt8 = 4
 
+  private let service: Service
   private let credentials: Credentials
   private let cnonce: String
   private var buffer: [UInt8] = []
   private var answered = false
 
-  init(credentials: Credentials, cnonce: String = randomHex()) {
+  init(_ service: Service, credentials: Credentials, cnonce: String = randomHex()) {
+    self.service = service
     self.credentials = credentials
     self.cnonce = cnonce
   }
@@ -65,6 +77,11 @@ struct RedirectionHandshake {
       guard length < 4096 else { throw AMTError.unreadable("sign-in data of \(length) bytes") }
       let data = try reader.read(length)
       return try authenticate(status: status, kind: kind, data: data)
+    case 0x21:  // The serial settings are accepted
+      try reader.skip(22)
+      return [
+        .send([0x27, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0x1B, 0, 0, 0]), .finished(rest: []),
+      ]
     case 0x41:  // KVM is open
       try reader.skip(7)
       return [.finished(rest: [])]
@@ -85,7 +102,12 @@ struct RedirectionHandshake {
       body += [0, 0, 0, 0]
       return [.send(message(body))]
     }
-    if status == 0 { return [.send([0x40, 0, 0, 0, 0, 0, 0, 0])] }
+    if status == 0 {
+      switch service {
+      case .screen: return [.send([0x40, 0, 0, 0, 0, 0, 0, 0])]
+      case .serial: return [.send(Self.serialSettings)]
+      }
+    }
     // A second challenge means that the answer to the first was wrong
     guard status == 1, kind == Self.digest, !answered else { throw AMTError.wrongPassword }
     answered = true
@@ -108,6 +130,15 @@ struct RedirectionHandshake {
       body.append(shortString: field)
     }
     return [.send(message(body))]
+  }
+
+  private static var serialSettings: [UInt8] {
+    var message: [UInt8] = [0x20, 0, 0, 0]
+    message.append(u32le: 1)
+    // The largest message, then times in milliseconds: to send, on overflow, to receive, to
+    // flush, and between heartbeats
+    for value in [10_000, 100, 0, 10_000, 100, 0] { message.append(u16le: value) }
+    return message + [0, 0, 0, 0]
   }
 
   private func message(_ body: [UInt8]) -> [UInt8] {

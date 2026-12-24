@@ -14,8 +14,13 @@ struct MainView: View {
       .onDeleteCommand { library.removing = library[library.selection] }
       .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
       .toolbar {
-        Button("New Computer", systemImage: "plus") { library.add() }
-          .help("Add a computer")
+        Menu("Add", systemImage: "plus") {
+          Button("New Computer") { library.add() }
+          Button("Find Computers…") { library.isFinding = true }
+        }
+        // With its arrow it doesn't fit above the sidebar
+        .menuIndicator(.hidden)
+        .help("Add a computer")
       }
     } detail: {
       if let model = library[library.selection] {
@@ -25,6 +30,7 @@ struct MainView: View {
       }
     }
     .frame(minWidth: 640, minHeight: 440)
+    .sheet(isPresented: $library.isFinding) { FindView(library: library) }
     .alert(
       "Remove “\(library.removing?.title ?? "")”?",
       isPresented: Binding(
@@ -65,6 +71,8 @@ private struct RowItems: View {
     if model.phase == .connected {
       Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
         .disabled(!model.status.screenReady)
+      Button("Open Text Console") { openWindow(id: ConsoleWindow.id, value: model.id) }
+        .disabled(!model.status.consoleReady)
       Button("Disconnect") { model.disconnect() }
     } else {
       Button("Connect") {
@@ -115,16 +123,47 @@ struct ComputerView: View {
   var body: some View {
     Group {
       if model.phase == .connected {
-        StatusView(model: model)
+        ConnectedView(model: model)
           .toolbar { PowerMenu(model: model, asking: $asking) }
       } else {
-        SignInView(model: model, showDemo: showDemo)
+        SignInView(
+          model: model, showDemo: showDemo,
+          find: library.hasSavedComputers ? nil : { library.isFinding = true })
       }
     }
     .navigationTitle(model.title)
     .powerConfirmation(model, asking: $asking)
     .focusedSceneValue(\.computer, model)
     .focusedSceneValue(\.asking, $asking)
+  }
+}
+
+private struct ConnectedView: View {
+  @Bindable var model: ComputerModel
+
+  var body: some View {
+    Group {
+      switch model.tab {
+      case .status: StatusView(model: model)
+      case .hardware: HardwareView(model: model)
+      case .events: EventsView(model: model)
+      }
+    }
+    .toolbar {
+      ToolbarItem(placement: .principal) {
+        Picker("Show", selection: $model.tab) {
+          ForEach(ComputerModel.Tab.allCases, id: \.self) { Text($0.title) }
+        }
+        .pickerStyle(.segmented)
+      }
+      if model.tab == .events {
+        ToolbarItem {
+          Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.loadDetails() } }
+            .help("Read the events again")
+        }
+      }
+    }
+    .task(id: model.tab) { await model.loadDetails() }
   }
 }
 
@@ -175,6 +214,7 @@ struct SignInView: View {
   @Bindable var model: ComputerModel
   /// Offered until there is a computer
   var showDemo: (() -> Void)?
+  var find: (() -> Void)?
 
   private var isConnecting: Bool { model.phase == .connecting }
 
@@ -202,6 +242,9 @@ struct SignInView: View {
       HStack {
         if let showDemo, !model.computer.isDemo {
           Button("Try the Demo", action: showDemo).disabled(isConnecting)
+        }
+        if let find, !model.computer.isDemo {
+          Button("Find Computers…", action: find).disabled(isConnecting)
         }
         Spacer()
         if isConnecting {
@@ -298,6 +341,7 @@ struct StatusView: View {
   @Bindable var model: ComputerModel
   @Environment(\.openWindow) private var openWindow
   @State private var asksToEnable = false
+  @State private var asksToEnableConsole = false
 
   private var status: AMTStatus { model.status }
 
@@ -326,6 +370,9 @@ struct StatusView: View {
           Button("Disconnect", action: model.disconnect)
           Spacer()
           if model.isWorking { ProgressView().controlSize(.small) }
+          if status.consoleReady {
+            Button("Open Text Console") { openWindow(id: ConsoleWindow.id, value: model.id) }
+          }
           if status.screenReady {
             Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
               .keyboardShortcut(.defaultAction)
@@ -344,7 +391,15 @@ struct StatusView: View {
       Section("Remote features") {
         LabeledContent("Remote screen (KVM)", value: status.remoteScreen.onOff)
         LabeledContent("Redirection port", value: status.redirectionPort.onOff)
-        LabeledContent("Serial over LAN", value: status.serialOverLAN.onOff)
+        LabeledContent("Text console (Serial over LAN)") {
+          HStack {
+            Text(status.serialOverLAN.onOff)
+            // Nil when this AMT has none
+            if !status.consoleReady, status.serialOverLAN != nil {
+              Button("Turn On…") { asksToEnableConsole = true }.disabled(model.isWorking)
+            }
+          }
+        }
         LabeledContent("Storage redirection", value: status.storageRedirection.onOff)
       }
     }
@@ -357,8 +412,17 @@ struct StatusView: View {
         "This changes AMT's settings on the computer: the redirection port and the remote screen "
           + "(KVM) are turned on, and stay on. Anyone with the AMT password can then use them.")
     }
-    // The remote screen's window shows problems while it's open
-    .problemAlert(model, isActive: model.screen.phase == .idle)
+    .alert("Turn on the text console?", isPresented: $asksToEnableConsole) {
+      Button("Turn On") { Task { await model.enableConsole() } }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text(
+        "This changes AMT's settings on the computer: the redirection port and Serial over LAN are "
+          + "turned on, and stay on. Anyone with the AMT password can then use them.")
+    }
+    // The other windows show problems while they're open
+    .problemAlert(
+      model, isActive: model.screen.phase == .idle && model.console.phase == .idle)
   }
 }
 

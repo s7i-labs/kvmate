@@ -277,12 +277,64 @@ final class ComputerModelTests: XCTestCase {
     }
     let model = try await connected()
     model.openScreen()
-    model.windowClosed()
+    model.windowClosed(.screen)
     try await wait("the end of the request") {
       amt.withState { $0.calls.contains("CancelOptIn IPS_OptInService") }
     }
     XCTAssertNil(model.consent)
     XCTAssertEqual(model.screen.phase, .idle)
+  }
+
+  func testConsoleTakesTextAndReconnects() async throws {
+    let model = try await connected()
+    model.openConsole()
+    func first() -> String { String(model.console.terminal.screen[0].map(\.character)) }
+    try await wait("the greeting") { first().hasPrefix("fake login: ") }
+    model.console.type("me\n")
+    try await wait("the echo") { first().hasPrefix("fake login: me") }
+    XCTAssertEqual(amt.withState { $0.consoleInput }, Array("me\r".utf8))
+    XCTAssertEqual(model.screen.phase, .idle)
+
+    amt.disconnectScreens()
+    try await wait("reconnecting") { model.console.phase != .live }
+    try await wait("the console again") { model.console.phase == .live }
+    model.windowClosed(.console)
+    XCTAssertEqual(model.console.phase, .idle)
+  }
+
+  func testConsoleAsksForConsentOnlyWhenEverythingNeedsIt() async throws {
+    amt.withState {
+      $0.objects["IPS_OptInService"] = [("OptInRequired", "1"), ("OptInState", "0")]
+    }
+    let model = try await connected()
+    model.openConsole()
+    XCTAssertNil(model.consent)
+    model.windowClosed(.console)
+    amt.withState {
+      $0.objects["IPS_OptInService"] = [("OptInRequired", "4294967295"), ("OptInState", "0")]
+    }
+    await model.refresh()
+    model.openConsole()
+    try await wait("the code") { model.consent == .needsCode }
+    XCTAssertEqual(model.console.phase, .idle)
+    model.giveConsent(code: FakeAMT.consentCode)
+    try await wait("the console") { model.console.phase == .live }
+    XCTAssertEqual(model.screen.phase, .idle)
+  }
+
+  func testReadsDetailsWhenTheirTabOpens() async throws {
+    let model = try await connected()
+    XCTAssertNil(model.hardware)
+    model.tab = .hardware
+    await model.loadDetails()
+    XCTAssertEqual(model.hardware?.maker, "Fake Computers")
+    model.tab = .events
+    await model.loadDetails()
+    XCTAssertEqual(model.events?.count, 4)
+    model.disconnect()
+    XCTAssertNil(model.hardware)
+    XCTAssertNil(model.events)
+    XCTAssertEqual(model.tab, .status)
   }
 
   func testTypesText() async throws {

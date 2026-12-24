@@ -29,6 +29,18 @@ struct KVMateApp: App {
     .restorationBehavior(.disabled)
     .defaultLaunchBehavior(.suppressed)
 
+    WindowGroup("Text Console", id: ConsoleWindow.id, for: Computer.ID.self) { $id in
+      if let model = library[id] {
+        ConsoleWindow(model: model, console: model.console)
+      } else {
+        ContentUnavailableView("This computer was removed", systemImage: "terminal")
+      }
+    }
+    .defaultSize(ConsoleView.size(for: 13))
+    .windowResizability(.contentMinSize)
+    .restorationBehavior(.disabled)
+    .defaultLaunchBehavior(.suppressed)
+
     Settings { SettingsView(server: server) }
 
     Window("KVMate Help", id: HelpView.window) { HelpView() }

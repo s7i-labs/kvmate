@@ -1,10 +1,13 @@
 import Foundation
 import Network
 
-/// One connection to the redirection port. Shows colour bars and a square that follows the
-/// pointer.
+/// One connection to the redirection port. The remote screen shows colour bars and a square that
+/// follows the pointer. The text console sends back what is typed.
 final class FakeScreen: @unchecked Sendable {
-  private enum Stage { case start, query, name, answer, open, version, security, share, running }
+  private enum Stage {
+    case start, query, name, answer, open, version, security, share, running
+    case consoleSettings, consoleStart, console
+  }
 
   private static let width = 1280
   private static let height = 720
@@ -15,6 +18,7 @@ final class FakeScreen: @unchecked Sendable {
   private var buffer: [UInt8] = []
   private var nonce = "screen-nonce"
   private var square = (x: 0, y: 0)
+  private var isConsole = false
 
   init(connection: NWConnection, amt: FakeAMT) {
     self.connection = connection
@@ -37,6 +41,7 @@ final class FakeScreen: @unchecked Sendable {
     switch stage {
     case .start:
       guard buffer.count >= 8 else { return nil }
+      isConsole = Array(buffer[4..<8]) == Array("SOL ".utf8)
       let isBusy = amt.withState { $0.screenIsBusy }
       send([0x11, isBusy ? 2 : 0, 0, 0] + [0, 0, 0, 0, 0, 0, 0, 0, 2, 9, 9])
       stage = .query
@@ -52,7 +57,7 @@ final class FakeScreen: @unchecked Sendable {
       guard buffer.count >= size else { return nil }
       if stage == .answer, isSignedIn(Array(buffer[9..<size])) {
         send([0x14, 0, 0, 0, 4, 0, 0, 0, 0])
-        stage = .open
+        stage = isConsole ? .consoleSettings : .open
       } else {
         let data = [FakeAMT.realm, nonce, "auth"].flatMap {
           [UInt8($0.utf8.count)] + Array($0.utf8)
@@ -84,7 +89,41 @@ final class FakeScreen: @unchecked Sendable {
       return 1
     case .running:
       return message()
+    case .consoleSettings:
+      guard buffer.count >= 24 else { return nil }
+      guard buffer[0] == 0x20 else { return fail() }
+      send([0x21, 0, 0, 0] + [UInt8](repeating: 0, count: 19))
+      stage = .consoleStart
+      return 24
+    case .consoleStart:
+      guard buffer.count >= 14 else { return nil }
+      guard buffer[0] == 0x27 else { return fail() }
+      stage = .console
+      send([0x29] + [UInt8](repeating: 0, count: 9))
+      sendText(Array("\u{1B}[32mfake\u{1B}[0m login: ".utf8))
+      return 14
+    case .console:
+      guard buffer.count >= 8 else { return nil }
+      if buffer[0] == 0x2B { return 8 }
+      guard buffer[0] == 0x28 else { return fail() }
+      guard buffer.count >= 10 else { return nil }
+      let size = 10 + Int(buffer[8]) + Int(buffer[9]) << 8
+      guard buffer.count >= size else { return nil }
+      let text = Array(buffer[10..<size])
+      amt.withState { $0.consoleInput += text }
+      sendText(text.flatMap { $0 == 13 ? [13, 10] : [$0] })
+      return size
     }
+  }
+
+  private func fail() -> Int? {
+    close()
+    return nil
+  }
+
+  private func sendText(_ text: [UInt8]) {
+    let length = [UInt8(text.count & 255), UInt8(text.count >> 8)]
+    send([0x2A, 0, 0, 0, 0, 0, 0, 0] + length + text)
   }
 
   private func message() -> Int? {

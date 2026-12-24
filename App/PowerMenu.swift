@@ -22,11 +22,28 @@ struct PowerMenu: View {
     }
   }
 
+  /// Starting from something else, just once
+  private var once: [PowerAction] {
+    switch model.status.power {
+    case .on: model.status.bootDevices.map(PowerAction.restartFrom)
+    case .off, .hibernating: model.status.bootDevices.map(PowerAction.onFrom)
+    default: []
+    }
+  }
+
   var body: some View {
     Menu("Power", systemImage: "power") {
       ForEach(gentle, id: \.self, content: button)
       if !gentle.isEmpty { Divider() }
       ForEach(actions, id: \.self, content: button)
+      if !once.isEmpty {
+        Divider()
+        Menu("Start Once From") {
+          ForEach(once, id: \.self) { action in
+            Button("\(action.device?.title ?? "")…") { asking = action }
+          }
+        }
+      }
     }
     .disabled(model.isWorking || model.phase != .connected)
   }
@@ -56,8 +73,7 @@ private struct PowerConfirmation: ViewModifier {
       Button(action.title, role: action.interrupts ? .destructive : nil) {
         Task {
           await model.perform(action)
-          // Setup is no use without seeing it
-          if action.opensSetup, model.problem == nil, model.status.screenReady {
+          if action.wantsScreen, model.problem == nil, model.status.screenReady {
             openWindow(id: ScreenWindow.id, value: model.id)
           }
         }
@@ -79,11 +95,25 @@ extension PowerAction {
     case .forceRestart: "Force Restart"
     case .onIntoSetup: "Power On into BIOS Setup"
     case .restartIntoSetup: "Restart into BIOS Setup"
+    case .onFrom(let device): "Power On from \(device.phrase)"
+    case .restartFrom(let device): "Force Restart from \(device.phrase)"
     }
   }
 
-  var opensSetup: Bool { self == .onIntoSetup || self == .restartIntoSetup }
-  var interrupts: Bool { self != .on && self != .onIntoSetup }
+  /// Setup is no use without seeing it, and other systems ask what to do as they start
+  var wantsScreen: Bool {
+    switch self {
+    case .onIntoSetup, .restartIntoSetup: true
+    default: device.map { $0 != .disk } ?? false
+    }
+  }
+
+  var interrupts: Bool {
+    switch self {
+    case .on, .onIntoSetup, .onFrom: false
+    default: true
+    }
+  }
 
   var warning: String {
     let stops =
@@ -93,6 +123,10 @@ extension PowerAction {
     let asks =
       "AMT asks the system to do this properly, so it can save its work first. It may take a few "
       + "minutes, and a system that is stuck may not answer."
+    let once = { (device: BootDevice) in
+      "It starts from \(device.name) this once, and as usual after that. "
+        + device.caution
+    }
     return switch self {
     case .shutDown, .restart: asks
     case .on: "This is like pressing the power button."
@@ -101,6 +135,45 @@ extension PowerAction {
     case .forceRestart: "This is like pressing a reset button. \(stops)"
     case .onIntoSetup: "This is like pressing the power button. \(waits)"
     case .restartIntoSetup: "This is like pressing a reset button. \(stops) \(waits)"
+    case .onFrom(let device): "This is like pressing the power button. \(once(device))"
+    case .restartFrom(let device):
+      "This is like pressing a reset button. \(stops)\n\n\(once(device))"
+    }
+  }
+}
+
+extension BootDevice {
+  var title: String {
+    switch self {
+    case .network: "Network"
+    case .disk: "Its Own Disk"
+    case .disc: "CD or DVD"
+    }
+  }
+
+  fileprivate var phrase: String {
+    switch self {
+    case .network: "the Network"
+    case .disk: "Its Own Disk"
+    case .disc: "a CD or DVD"
+    }
+  }
+
+  fileprivate var name: String {
+    switch self {
+    case .network: "the network"
+    case .disk: "its own disk"
+    case .disc: "a CD or DVD"
+    }
+  }
+
+  fileprivate var caution: String {
+    switch self {
+    case .network:
+      "Something on the network has to offer a system to start, and that system may change the "
+        + "computer, such as by installing itself."
+    case .disk: "Its BIOS picks which disk, if there are several."
+    case .disc: "The disc has to be in the computer's own drive."
     }
   }
 }

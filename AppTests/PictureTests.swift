@@ -1,3 +1,4 @@
+import AMTKit
 import AppKit
 import FakeAMT
 import SwiftUI
@@ -7,6 +8,12 @@ private struct NoPasswords: PasswordStore {
   func password(host: String, username: String) -> String? { nil }
   func save(_ password: String, host: String, username: String) {}
   func remove(host: String, username: String) {}
+}
+
+private final class NoConsole: RemoteConsole {
+  func start() {}
+  func stop() {}
+  func send(_ bytes: [UInt8]) {}
 }
 
 /// Draws the windows in light and dark, connected to the fake. The pictures are attached to the
@@ -29,7 +36,7 @@ final class PictureTests: XCTestCase {
     let model = library.computers[0]
     model.host = "127.0.0.1"
     try await draw(
-      SignInView(model: model, showDemo: {}).frame(width: 500, height: 420), "1-sign-in")
+      SignInView(model: model, showDemo: {}, find: {}).frame(width: 500, height: 420), "1-sign-in")
     model.password = "wrong"
     model.connect()
     try await wait { model.question != nil }
@@ -42,12 +49,44 @@ final class PictureTests: XCTestCase {
     model.connect()
     try await wait { model.phase == .connected }
     try await draw(StatusView(model: model).frame(width: 500, height: 560), "3-status")
-    // The window connects by itself when it appears
+    try await draw(
+      NavigationStack { ComputerView(library: library, model: model) }.frame(
+        width: 540, height: 640),
+      "3b-main")
+    for (tab, name) in [(ComputerModel.Tab.hardware, "10-hardware"), (.events, "11-events")] {
+      model.tab = tab
+      await model.loadDetails()
+      if tab == .hardware {
+        try await draw(HardwareView(model: model).frame(width: 540, height: 640), name)
+      } else {
+        try await draw(EventsView(model: model).frame(width: 540, height: 300), name)
+      }
+    }
+    try await draw(
+      FindView(
+        library: library, addresses: { ["127.0.0.1"] },
+        search: { _ in
+          AsyncStream {
+            for address in ["192.168.1.20", "127.0.0.1"] { $0.yield(address) }
+            $0.finish()
+          }
+        }), "12-find")
+    try await draw(
+      FindView(
+        library: library, addresses: { ["192.168.1.9"] },
+        search: { _ in AsyncStream { $0.finish() } }),
+      "13-find-nothing")
+    // The windows connect by themselves when they appear
+    try await draw(
+      ConsoleWindow(model: model, console: model.console).frame(width: 700, height: 420),
+      "14-console"
+    ) { model.console.phase == .live }
     try await draw(
       ScreenWindow(model: model, screen: model.screen).frame(width: 900, height: 520), "4-screen"
     ) { model.screen.phase == .live && model.screen.image != nil }
     model.disconnect()
 
+    try await drawConsole(model)
     try await draw(TypeTextSheet(screen: model.screen, text: "ls -l\ncafé"), "5-type")
     try await draw(ConsentSheet(model: model) {}, "6-consent")
     try await draw(HelpView().frame(width: 560, height: 700), "7-help")
@@ -63,6 +102,23 @@ final class PictureTests: XCTestCase {
     try await draw(
       ScreenWindow(model: demo, screen: demo.screen).frame(width: 900, height: 560), "8-demo"
     ) { demo.screen.phase == .live && demo.screen.image != nil }
+  }
+
+  private func drawConsole(_ model: ComputerModel) async throws {
+    let colors = (0..<16).map { "\u{1B}[\($0 < 8 ? 30 + $0 : 82 + $0)mcolour \($0) " }
+    let text =
+      "\u{1B}[1;32madmin@server\u{1B}[0m:\u{1B}[1;34m~\u{1B}[0m$ systemctl status\r\n"
+      + colors[..<8].joined() + "\r\n" + colors[8...].joined()
+      + "\r\n\u{1B}[0;30;47m inverse bar \u{1B}[0m\r\n┌──────┐\r\n│ BIOS │\r\n└──────┘\r\n$ "
+    let console = ConsoleModel()
+    console.start { onEvent in
+      onEvent(.connected)
+      onEvent(.text(Array(text.utf8)))
+      return NoConsole()
+    }
+    try await draw(
+      ConsoleView(console: console, textSize: 13).frame(width: 680, height: 400), "15-colours"
+    ) { console.phase == .live }
   }
 
   private func wait(until isTrue: () -> Bool) async throws {

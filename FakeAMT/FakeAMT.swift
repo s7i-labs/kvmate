@@ -15,6 +15,16 @@ public final class FakeAMT: @unchecked Sendable {
 
   public struct State: Sendable {
     public var objects = FakeAMT.defaultObjects
+    /// Classes with several objects
+    public var lists = FakeAMT.defaultLists
+    /// The records of the event log, a page at a time
+    public var eventPages = FakeAMT.defaultEvents
+    /// Added to the time that AMT's clock shows
+    public var clockOffset = 0
+    /// What was typed on the text console
+    public var consoleInput: [UInt8] = []
+    /// Methods that fail, and how
+    public var failures: [String: Int] = [:]
     /// The methods called and objects changed, in order
     public var calls: [String] = []
     /// Key and pointer messages from the remote screen
@@ -145,10 +155,61 @@ public final class FakeAMT: @unchecked Sendable {
     "IPS_ScreenSettingData": [("IsActive", "true"), ("IsActive", "true"), ("IsActive", "false")],
     "AMT_EthernetPortSettings": [("LinkIsUp", "true")],
     "CIM_EthernetPort": [("Speed", "2500000000")],
-    "AMT_BootCapabilities": [("BIOSSetup", "true")],
+    "AMT_BootCapabilities": [
+      ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("ForceHardDriveBoot", "true"),
+      ("ForceCDorDVDBoot", "false"),
+    ],
+    "CIM_Chassis": [
+      ("Manufacturer", "Fake Computers"), ("Model", "Fake 800 G9"), ("SerialNumber", "FAKE0001"),
+    ],
+    "CIM_Card": [("Manufacturer", "Fake Computers"), ("Model", "8AB8")],
+    "CIM_BIOSElement": [
+      ("Version", "U21 Ver. 02.17"),
+      ("ReleaseDate", "<c:Datetime xmlns:c=\"common\">2026-03-05T00:00:00Z</c:Datetime>"),
+    ],
     "AMT_BootSettingData": [
       ("BIOSLastStatus", "2"), ("BIOSSetup", "false"), ("BootMediaIndex", "0"),
       ("ElementName", "Intel(r) AMT Boot Configuration Settings"), ("UseIDER", "true"),
+    ],
+  ]
+
+  static let defaultLists: [String: [[(String, String)]]] = [
+    "CIM_Processor": [[("DeviceID", "CPU 0")]],
+    "CIM_Chip": [
+      [("Manufacturer", "Intel(R) Corporation"), ("Version", "Intel(R)  Core(TM) i7-12700")],
+      [("Manufacturer", "Fake Memory")],
+    ],
+    "CIM_PhysicalMemory": ["DIMM1", "DIMM2"].map {
+      [
+        ("BankLabel", $0), ("Capacity", "17179869184"), ("Manufacturer", "Fake Memory"),
+        ("MemoryType", "34"), ("PartNumber", "FM-16G      "),
+      ]
+    },
+    "CIM_MediaAccessDevice": [[("MaxMediaSize", "512110190")]],
+    "CIM_PhysicalPackage": [
+      [("Model", "Fake 800 G9")], [("Model", "Fake SSD 512GB"), ("SerialNumber", "SSD0001")],
+    ],
+  ]
+
+  /// A record of the event log
+  public static func event(
+    _ time: Int, sensor: UInt8, offset: UInt8 = 0, severity: UInt8 = 4, entity: UInt8 = 34,
+    data: [UInt8] = []
+  ) -> [UInt8] {
+    [0, 8, 16, 24].map { UInt8(time >> $0 & 255) }
+      + [255, sensor, 111, offset, 104, severity, 255, entity, 0]
+      + data + [UInt8](repeating: 0, count: 8 - data.count)
+  }
+
+  static let defaultEvents: [[[UInt8]]] = [
+    [
+      event(1_798_000_000, sensor: 15, offset: 2, data: [64, 19]),
+      event(1_798_000_100, sensor: 5, severity: 16, entity: 23),
+    ],
+    [
+      [UInt8](repeating: 0, count: 21),
+      event(1_798_000_200, sensor: 30, severity: 8, entity: 0),
+      event(1_798_000_300, sensor: 6, entity: 38, data: [255, 3, 0]),
     ],
   ]
 
@@ -174,13 +235,15 @@ public final class FakeAMT: @unchecked Sendable {
         return "<n:EnumerateResponse><n:EnumerationContext>context-1</n:EnumerationContext>"
           + "</n:EnumerateResponse>"
       case "Pull":
-        guard let object = state.objects[name] else { return nil }
+        guard let objects = state.lists[name] ?? state.objects[name].map({ [$0] }) else {
+          return nil
+        }
         // The first page is empty, since AMT may split a list
         if message.contains("context-1") {
           return "<n:PullResponse><n:EnumerationContext>context-2</n:EnumerationContext>"
             + "<n:Items/></n:PullResponse>"
         }
-        return "<n:PullResponse><n:Items>\(xml(object))</n:Items><n:EndOfSequence/>"
+        return "<n:PullResponse><n:Items>\(objects.map(xml).joined())</n:Items><n:EndOfSequence/>"
           + "</n:PullResponse>"
       case "Put":
         let properties = message.matches(of: /<r:(\w+)>([^<]*)<\/r:/).map {
@@ -193,7 +256,8 @@ public final class FakeAMT: @unchecked Sendable {
         return xml(properties)
       default:
         state.calls.append("\(action) \(name)")
-        var result = 0
+        var result = state.failures[String(action)] ?? 0
+        var output = ""
         switch action {
         case "StartOptIn": set("OptInState", "2")
         case "CancelOptIn": set("OptInState", "0")
@@ -202,17 +266,44 @@ public final class FakeAMT: @unchecked Sendable {
           // A wrong code takes the old one away
           set("OptInState", isRight ? "3" : "0")
           result = isRight ? 0 : 2066
+        case "GetLowAccuracyTimeSynch":
+          let now = Int(Date().timeIntervalSince1970) + state.clockOffset
+          output = "<g:Ta0>\(now)</g:Ta0>"
+        case "PositionToFirstRecord":
+          output = "<g:IterationIdentifier>0</g:IterationIdentifier>"
+        case "GetRecords":
+          let page =
+            message.firstMatch(of: /IterationIdentifier>(\d+)</).flatMap { Int($0.1) } ?? 0
+          guard state.eventPages.indices.contains(page) else {
+            result = 2
+            break
+          }
+          let isLast = page == state.eventPages.count - 1
+          output =
+            "<g:IterationIdentifier>\(page + 1)</g:IterationIdentifier>"
+            + "<g:NoMoreRecords>\(isLast)</g:NoMoreRecords>"
+            + state.eventPages[page].map {
+              "<g:RecordArray>\(Data($0).base64EncodedString())</g:RecordArray>"
+            }.joined()
+        case "ChangeBootOrder":
+          let source = message.firstMatch(of: /Selector Name="InstanceID">([^<]*)</)?.1
+          state.calls.append("boot from \(source ?? "usual")")
+        case "RequestStateChange" where name == "AMT_RedirectionService":
+          if let new = message.firstMatch(of: /RequestedState>(\d+)</)?.1 {
+            set("EnabledState", String(new))
+          }
         default: break
         }
         if name == "CIM_KVMRedirectionSAP" { set("EnabledState", "6") }
-        if let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
+        if result == 0, let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
           state.calls.append("power \(power)")
           state.objects["CIM_ServiceAvailableToElement"] = Self.powered(
             ["8", "12"].contains(power) ? "8" : "2")
           state.screenOpensAt = Date() + 6
           queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
         }
-        return "<g:\(action)_OUTPUT xmlns:g=\"\(uri)\"><g:ReturnValue>\(result)</g:ReturnValue>"
+        return
+          "<g:\(action)_OUTPUT xmlns:g=\"\(uri)\">\(output)<g:ReturnValue>\(result)</g:ReturnValue>"
           + "</g:\(action)_OUTPUT>"
       }
     }
