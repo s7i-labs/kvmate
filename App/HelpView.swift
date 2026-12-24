@@ -68,7 +68,8 @@ struct HelpView: View {
     (
       "Hardware and events",
       "Hardware lists what the computer reported when it last started. Events are what its BIOS "
-        + "and sensors told AMT, such as a failed start. Times are matched to this Mac's clock."
+        + "and sensors told AMT, such as a failed start or overheating. What is "
+        + "reported differs between makers. Times are matched to this Mac's clock."
     ),
     (
       "Do Not Disturb",

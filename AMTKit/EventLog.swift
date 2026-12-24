@@ -23,7 +23,8 @@ public struct HardwareEvent: Equatable, Sendable, Identifiable {
     guard let time = try? reader.u32le(), time > 0, time < .max else { return nil }
     self.id = id
     date = Date(timeIntervalSince1970: Double(Int(time) + clockIsBehind))
-    let (sensor, offset, level, entity) = (record[5], record[7], record[9], Int(record[11]))
+    let (sensor, kind, offset) = (record[5], record[6], record[7])
+    let (level, entity) = (record[9], Int(record[11]))
     let data = Array(record[13..<21])
     severity =
       switch level {
@@ -32,7 +33,80 @@ public struct HardwareEvent: Equatable, Sendable, Identifiable {
       default: .information
       }
     part = entity > 2 && entity < Self.parts.count ? Self.parts[entity] : nil
-    text = Self.text(sensor: sensor, offset: offset, data: data)
+    text =
+      Self.reading(sensor: sensor, kind: kind, offset: offset)
+      ?? Self.fault(sensor: sensor, kind: kind, offset: offset)
+      ?? Self.text(sensor: sensor, offset: offset, data: data)
+  }
+
+  /// Sensors that measure something. The numbers here and in `fault` are IPMI's, which AMT's
+  /// records use. An offset above 127 means that the event is over.
+  private static func reading(sensor: UInt8, kind: UInt8, offset: UInt8) -> String? {
+    let texts: (high: String, low: String, over: String, other: String)
+    switch sensor {
+    case 1:
+      texts = (
+        "Too hot", "Too cold", "The temperature is getting back to normal",
+        "A temperature sensor reported something"
+      )
+    case 2:
+      texts = (
+        "A voltage is too high", "A voltage is too low", "A voltage is getting back to normal",
+        "A voltage sensor reported something"
+      )
+    case 4:
+      texts = (
+        "A fan is too fast", "A fan is too slow or stopped", "A fan is getting back to normal",
+        "A fan reported something"
+      )
+    default: return nil
+    }
+    if offset > 127 { return texts.over }
+    // Only this kind of event says which limit was passed, and in which direction
+    guard kind == 1 else { return texts.other }
+    return switch offset {
+    case 0, 2, 4: texts.low
+    case 7, 9, 11: texts.high
+    case 1, 3, 5, 6, 8, 10: texts.over
+    default: texts.other
+    }
+  }
+
+  /// Parts that report what is wrong with them
+  private static func fault(sensor: UInt8, kind: UInt8, offset: UInt8) -> String? {
+    let part: String
+    let faults: [UInt8: String]
+    switch sensor {
+    case 7:
+      part = "The processor"
+      faults = [
+        0: "The processor had an internal error", 1: "The processor got too hot and stopped",
+        10: "The processor slowed down to stay cool",
+      ]
+    case 8:
+      part = "The power supply"
+      faults = [
+        1: "The power supply failed", 2: "The power supply may fail soon",
+        3: "The power supply lost its power",
+      ]
+    case 12:
+      part = "The memory"
+      faults = [
+        0: "The memory had an error and corrected it",
+        1: "The memory had an error it couldn't correct",
+      ]
+    case 13:
+      part = "A disk"
+      faults = [1: "A disk failed", 2: "A disk may fail soon"]
+    case 41:
+      part = "The battery"
+      faults = [0: "The battery is low", 1: "The battery failed"]
+    default: return nil
+    }
+    // 111 means that the offset belongs to this type of sensor
+    let known = kind == 111 ? faults[offset & 15] : nil
+    if offset > 127 { return known.map { "Over: \($0)" } ?? "\(part) reported something" }
+    return known ?? "\(part) reported something"
   }
 
   private static func text(sensor: UInt8, offset: UInt8, data: [UInt8]) -> String {
