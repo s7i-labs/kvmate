@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="See, control and power a computer from your Mac through Intel AMT, even when its system won't start.">
+    <meta name="description" content="A free Mac app to see, control and power a computer with Intel AMT, even when its system won't start. It doesn't work without AMT. See how to check for it.">
     <meta name="color-scheme" content="light dark">
     <link rel="canonical" href="https://kvmate.s7i.dev/">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -12,16 +12,16 @@
     <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="KVMate">
-    <meta property="og:title" content="KVMate: Remote screen for Intel AMT">
-    <meta property="og:description" content="See, control and power a computer from your Mac through Intel AMT, even when its system won't start.">
+    <meta property="og:title" content="KVMate: a Mac remote for computers with Intel AMT">
+    <meta property="og:description" content="A free Mac app to see, control and power a computer with Intel AMT, even when its system won't start. It doesn't work without AMT. See how to check for it.">
     <meta property="og:url" content="https://kvmate.s7i.dev/">
     <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="KVMate: Remote screen for Intel AMT">
+    <meta property="og:image:alt" content="KVMate: a Mac remote for computers with Intel AMT">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="/style.css">
-    <title>KVMate: Remote screen for Intel AMT</title>
+    <title>KVMate: a Mac remote for computers with Intel AMT</title>
   </head>
   <body class="wide">
     <!-- Describes only what's in the build people have, and must agree with the policy. Features: ../features/. -->
@@ -34,16 +34,25 @@
         <div>
           <img class="icon" src="/icon.svg" width="104" height="104" alt="">
           <h1 id="app-name">KVMate</h1>
-          <p class="subtitle">Remote screen for Intel AMT</p>
-          <p class="lede">See, control and power a computer from your Mac, even when its system won't start. No account needed.</p>
-          <p class="needs">For Mac with macOS 15 or later. The other computer needs Intel AMT.</p>
+          <p class="subtitle">A Mac remote for computers with Intel&nbsp;AMT</p>
+          <p class="lede"><strong>It only works with computers that have Intel AMT</strong>, the remote control built into many business PCs. <a href="#check">Does yours have it?</a></p>
+          <p class="lede">If it does, you can see its screen, use its keyboard and mouse, and turn it on or off from your Mac, even when its system won't start.</p>
           <!-- Once it's released, make this a link to the App Store page. -->
           <p class="soon">Coming soon to the App Store</p>
-          <p><a href="#inside">See what it does</a></p>
+          <p class="needs">Free, with no account. For Mac with macOS 15 or later.</p>
         </div>
         <div class="hero-shots">
           {{ picture screen | A computer's startup screen, with the HP logo, in a KVMate window, with the Keys and Power menus above it }}
         </div>
+      </section>
+
+      <section aria-labelledby="check">
+        <h2 id="check">Does your computer have Intel AMT?</h2>
+        <p>AMT is remote control built into the hardware of many business PCs, mostly ones sold with Intel vPro. It works separately from Windows or Linux, so it answers even when they don't. KVMate can't add it to a computer that doesn't have it.</p>
+        <p><strong>To check,</strong> open the computer's BIOS setup, the settings menu you reach with a key as it starts. Look for Intel AMT or Active Management Technology. <a href="/setup">See where it is on an HP</a></p>
+        <p>A vPro sticker is a good sign, but not proof. If you're not sure, ask the maker about your exact model, and whether its AMT has the remote screen, called KVM.</p>
+        <p><strong>If it's there,</strong> you set it up once, at the computer. <a href="/setup">Follow the steps</a>. After that, your Mac only has to reach the computer over your network. AMT can answer while the computer is off, as long as it has power and a network cable.</p>
+        <p>No such computer yet? The app has a demo to look around in.</p>
       </section>
 
       <section aria-labelledby="inside">
@@ -53,25 +62,18 @@
         </ul>
       </section>
 
-      <section aria-labelledby="needs">
-        <h2 id="needs">What you need</h2>
-        <p>The computer you want to reach needs Intel AMT, which many business computers with Intel vPro have. The remote screen needs a model that supports it.</p>
-        <p>AMT has to be set up on it once. <a href="/setup">See how, step by step</a></p>
-        <p>Your Mac has to reach the computer over the network. AMT answers even when the computer is off, as long as it has power and a network cable. You can try the demo inside the app without any of this.</p>
-      </section>
-
       <section class="private" aria-labelledby="private">
         <h2 id="private">Between you and your computer</h2>
         <div>
-          <p>KVMate connects straight to your computer, and we run no server for it. Saved passwords stay in your Mac's Keychain. The app has no analytics, ads or tracking.</p>
+          <p>KVMate connects straight from your Mac to your computer. We run no server for it, so your screens and passwords never reach us. Saved passwords stay in your Mac's Keychain. The app has no analytics, ads or tracking.</p>
           <p><a href="/privacy">Read the privacy policy</a></p>
         </div>
       </section>
 
       <section class="support" aria-labelledby="support">
         <h2 id="support">Support</h2>
-        <p>For help, or to tell us what isn't working, email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>. Say what happened, which macOS version you have, and the AMT version if the app shows it. Please don't send passwords.</p>
-        <p>The app's Help menu explains the first connection, the certificate question and a black screen.</p>
+        <p>For help, or to tell us what isn't working, email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>. Say what happened, which macOS version and which computer you have, and its AMT version if the app shows it. Please don't send passwords.</p>
+        <p>The app's Help menu covers connecting for the first time, the question about trusting a computer, and a black screen.</p>
       </section>
     </main>
     <footer>

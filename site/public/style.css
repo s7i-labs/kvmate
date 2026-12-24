@@ -103,7 +103,7 @@ body.wide { max-width: 72rem; padding-inline: clamp(16px, 4vw, 3rem); }
 .private p { margin: 0; color: var(--on-field-soft); }
 .private p + p { margin-top: 0.85rem; }
 .private a { color: var(--on-field); }
-#needs ~ p, .support p { max-width: 44rem; margin: 0.85rem 0 0; }
+#check ~ p, .support p { max-width: 44rem; margin: 0.85rem 0 0; }
 
 @media (min-width: 48rem) { .private { grid-template-columns: 1fr 2fr; } }
 
