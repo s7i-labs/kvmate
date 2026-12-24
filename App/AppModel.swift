@@ -6,10 +6,16 @@ import Observation
 final class AppModel {
   enum Phase: Equatable { case signedOut, connecting, connected }
 
-  var host = UserDefaults.standard.string(forKey: "host") ?? ""
-  var username = UserDefaults.standard.string(forKey: "username") ?? "admin"
-  var password = ""
-  var remembersPassword = UserDefaults.standard.object(forKey: "remembersPassword") as? Bool ?? true
+  /// AMT's ports are fixed. Tests use others.
+  struct Ports {
+    var management = AMTClient.httpPort
+    var screen = ScreenConnection.redirectionPort
+  }
+
+  var host: String { didSet { if host != oldValue { signInChanged() } } }
+  var username: String { didSet { if username != oldValue { signInChanged() } } }
+  var password = "" { didSet { passwordIsSaved = false } }
+  var remembersPassword: Bool
 
   private(set) var phase = Phase.signedOut
   private(set) var status = AMTStatus()
@@ -18,27 +24,56 @@ final class AppModel {
   private(set) var isStale = false
   var problem: String?
 
-  let screen = ScreenModel()
+  let screen: ScreenModel
+  private let settings: UserDefaults
+  private let passwords: any PasswordStore
+  private let ports: Ports
+  /// The password came from the Keychain, for the address and name shown
+  private var passwordIsSaved = false
   private var client: AMTClient?
   private var credentials: Credentials?
   private var connecting: Task<Void, Never>?
 
-  init() { loadPassword() }
+  init(
+    settings: UserDefaults = .standard, passwords: any PasswordStore = Keychain(),
+    ports: Ports = Ports()
+  ) {
+    self.settings = settings
+    self.passwords = passwords
+    self.ports = ports
+    screen = ScreenModel(port: ports.screen)
+    host = settings.string(forKey: "host") ?? ""
+    username = settings.string(forKey: "username") ?? "admin"
+    remembersPassword = settings.object(forKey: "remembersPassword") as? Bool ?? true
+    loadPassword()
+  }
+
+  private var address: String { host.trimmingCharacters(in: .whitespaces) }
 
   /// Fills in the saved password, if there is one for this address and name
-  func loadPassword() {
-    if let saved = Keychain.password(host: host, username: username) { password = saved }
+  private func loadPassword() {
+    guard let saved = passwords.password(host: address, username: username) else { return }
+    password = saved
+    passwordIsSaved = true
+  }
+
+  /// A saved password belongs to one computer, and must never be tried on another
+  private func signInChanged() {
+    guard phase == .signedOut else { return }
+    if passwordIsSaved { password = "" }
+    if password.isEmpty { loadPassword() }
   }
 
   func connect() {
     guard phase == .signedOut else { return }
-    host = host.trimmingCharacters(in: .whitespaces)
+    host = address
     let credentials = Credentials(username: username, password: password)
     problem = nil
     phase = .connecting
     connecting = Task {
       do {
-        let client = try AMTClient(host: host, credentials: credentials)
+        let client = try AMTClient(
+          host: host, port: ports.management, credentials: credentials)
         let status = try await client.status()
         try Task.checkCancellation()
         self.client = client
@@ -62,19 +97,20 @@ final class AppModel {
     credentials = nil
     phase = .signedOut
     problem = nil
-    if !remembersPassword { password = "" }
+    password = ""
+    if remembersPassword { loadPassword() }
   }
 
   private func rememberSignIn() {
-    UserDefaults.standard.set(host, forKey: "host")
-    UserDefaults.standard.set(username, forKey: "username")
-    UserDefaults.standard.set(remembersPassword, forKey: "remembersPassword")
+    settings.set(host, forKey: "host")
+    settings.set(username, forKey: "username")
+    settings.set(remembersPassword, forKey: "remembersPassword")
     do {
       if remembersPassword {
-        try Keychain.save(password, host: host, username: username)
+        try passwords.save(password, host: host, username: username)
         password = ""
       } else {
-        try Keychain.remove(host: host, username: username)
+        try passwords.remove(host: host, username: username)
       }
     } catch {
       problem = "The password couldn't be saved in the Keychain: \(error.localizedDescription)"
@@ -107,7 +143,7 @@ final class AppModel {
     do {
       try await body(client)
     } catch {
-      problem = error.localizedDescription
+      if client === self.client { problem = error.localizedDescription }
     }
     isWorking = false
     await refresh()

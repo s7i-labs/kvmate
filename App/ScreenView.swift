@@ -28,6 +28,9 @@ final class RemoteScreenView: NSView {
     wantsLayer = true
     layer?.contentsGravity = .resizeAspect
     layer?.backgroundColor = .black
+    setAccessibilityElement(true)
+    setAccessibilityRole(.image)
+    setAccessibilityLabel("Remote screen")
   }
 
   required init?(coder: NSCoder) { nil }

@@ -94,7 +94,10 @@ schemes:
         AMTRemote: all
         Tests: [test]
     test:
-      targets: [Tests]
+      targets:
+        # Test classes don't share anything, so they run at the same time
+        - name: Tests
+          parallelizable: true
   fake-amt:
     build:
       targets:

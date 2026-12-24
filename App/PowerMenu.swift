@@ -21,7 +21,7 @@ struct PowerMenu: View {
         Button("\(action.title)…") { asking = action }
       }
     }
-    .disabled(model.isWorking)
+    .disabled(model.isWorking || model.phase != .connected)
   }
 }
 
@@ -74,9 +74,9 @@ extension PowerAction {
 
   var warning: String {
     let stops =
-      "The server stops at once, without shutting down first. Everything running on it is cut "
+      "The computer stops at once, without shutting down first. Everything running on it is cut "
       + "off, and unsaved data is lost."
-    let waits = "It then waits in BIOS setup, and its services stay down until you leave it."
+    let waits = "It then waits in BIOS setup, and nothing else runs on it until you leave it."
     return switch self {
     case .on: "This is like pressing the power button."
     case .off: "This is like holding the power button. \(stops) It stays off until you turn it on."

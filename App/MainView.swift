@@ -20,11 +20,32 @@ struct MainView: View {
 /// Said wherever a connection is open or about to be
 struct NotEncryptedLabel: View {
   var body: some View {
-    Label("Not encrypted", systemImage: "lock.open.fill")
-      .foregroundStyle(.orange)
+    // Only the symbol has a colour: orange text is too faint to read
+    WarningLabel("Not encrypted", systemImage: "lock.open.fill", color: .orange)
       .help(
         "Anyone on the network in between can see the screen and what you type. "
           + "Your AMT password itself isn't sent.")
+  }
+}
+
+/// Text in the normal colour, with a coloured symbol
+struct WarningLabel: View {
+  let text: String
+  let systemImage: String
+  let color: Color
+
+  init(_ text: String, systemImage: String, color: Color) {
+    self.text = text
+    self.systemImage = systemImage
+    self.color = color
+  }
+
+  var body: some View {
+    Label {
+      Text(text).foregroundStyle(Color.primary)
+    } icon: {
+      Image(systemName: systemImage).foregroundStyle(color)
+    }
   }
 }
 
@@ -37,9 +58,7 @@ struct SignInView: View {
     Form {
       Section {
         TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
-          .onSubmit(model.loadPassword)
         TextField("User name", text: $model.username)
-          .onSubmit(model.loadPassword)
         SecureField("Password", text: $model.password)
           .onSubmit(model.connect)
         Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
@@ -56,7 +75,7 @@ struct SignInView: View {
       .disabled(isConnecting)
 
       if let problem = model.problem {
-        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        WarningLabel(problem, systemImage: "exclamationmark.triangle.fill", color: .red)
       }
       HStack {
         Spacer()
@@ -95,10 +114,9 @@ struct StatusView: View {
         LabeledContent("Address", value: model.host)
         LabeledContent("Connection") { NotEncryptedLabel() }
         if model.isStale {
-          Label(
-            "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark"
-          )
-          .foregroundStyle(.orange)
+          WarningLabel(
+            "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark",
+            color: .orange)
         }
       }
       Section("Intel AMT") {
@@ -132,7 +150,7 @@ struct StatusView: View {
       Button("Cancel", role: .cancel) {}
     } message: {
       Text(
-        "This changes AMT's settings on the server: the redirection port and the remote screen "
+        "This changes AMT's settings on the computer: the redirection port and the remote screen "
           + "(KVM) are turned on, and stay on. Anyone with the AMT password can then use them.")
     }
     .scrollDisabled(true)

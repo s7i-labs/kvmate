@@ -11,6 +11,9 @@ struct AMTRemoteApp: App {
       MainView(model: model)
     }
     .windowResizability(.contentSize)
+    .commands {
+      CommandGroup(replacing: .help) { AcknowledgementsButton() }
+    }
 
     Window("Remote Screen", id: Self.screenWindow) {
       ScreenWindow(model: model, screen: model.screen)
@@ -18,5 +21,10 @@ struct AMTRemoteApp: App {
     .defaultSize(width: 1100, height: 720)
     .restorationBehavior(.disabled)
     .defaultLaunchBehavior(.suppressed)
+
+    Window("Acknowledgements", id: AcknowledgementsView.window) { AcknowledgementsView() }
+      .defaultSize(width: 620, height: 520)
+      .restorationBehavior(.disabled)
+      .defaultLaunchBehavior(.suppressed)
   }
 }

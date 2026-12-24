@@ -23,6 +23,7 @@ final class ScreenModel {
   /// What couldn't be read, when part of the picture is missing
   var damage: String?
 
+  private let port: Int
   private var connection: ScreenConnection?
   private var host = ""
   private var credentials: Credentials?
@@ -32,6 +33,8 @@ final class ScreenModel {
   private var retry: Task<Void, Never>?
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
+
+  init(port: Int = ScreenConnection.redirectionPort) { self.port = port }
 
   var acceptsInput: Bool { phase == .live && !isViewOnly }
 
@@ -65,7 +68,8 @@ final class ScreenModel {
     generation += 1
     let generation = generation
     let new = ScreenConnection(
-      host: host, credentials: credentials, controlsCompression: controlsCompression
+      host: host, port: port, credentials: credentials,
+      controlsCompression: controlsCompression
     ) { [weak self] event in
       // The main queue keeps the events in order, which tasks don't promise
       DispatchQueue.main.async {

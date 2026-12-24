@@ -7,7 +7,7 @@ final class DigestTests: XCTestCase {
   func testRFCExample() throws {
     let challenge = try XCTUnwrap(
       DigestChallenge(
-        header: "Digest realm=\"testrealm@host.com\", qop=\"auth,auth-int\", "
+        header: "Digest realm=\"testrealm@host.com\", qop=\"auth,auth-int\", "  // scan:allow the RFC's example
           + "nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", "
           + "opaque=\"5ccc069c403ebaf9f0171e9517f40e41\""))
     XCTAssertEqual(challenge.qop, "auth")

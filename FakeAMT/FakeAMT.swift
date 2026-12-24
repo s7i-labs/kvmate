@@ -7,7 +7,7 @@ import Network
 public final class FakeAMT: @unchecked Sendable {
   public static let username = "admin"
   /// Not a real password. This only opens the fake.
-  public static let password = "fake-Passw0rd"
+  public static let password = "fake-Passw0rd"  // scan:allow opens only the fake
   static let realm = "Digest:00000000000000000000000000000000"
 
   public struct State: Sendable {

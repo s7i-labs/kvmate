@@ -32,6 +32,10 @@ struct ScreenWindow: View {
       .powerConfirmation(model, asking: $asking)
       .problemAlert(model)
       .onAppear { model.openScreen() }
+      // The window may have stayed open since an earlier connection
+      .onChange(of: model.phase) {
+        if model.phase == .connected, screen.phase == .idle { model.openScreen() }
+      }
       .onDisappear { screen.stop() }
   }
 
@@ -47,7 +51,7 @@ struct ScreenWindow: View {
       Button("Ctrl-Alt-Del", systemImage: "keyboard.badge.ellipsis") {
         screen.press(Key.control, Key.alt, Key.delete)
       }
-      .help("Send Ctrl-Alt-Del. Linux restarts when it gets this.")
+      .help("Send Ctrl-Alt-Del. Many systems restart when they get this.")
       .disabled(!screen.acceptsInput)
       Menu("Keys", systemImage: "keyboard") {
         Button("Esc") { screen.press(Key.escape) }
@@ -87,13 +91,13 @@ struct ScreenWindow: View {
     switch screen.phase {
     case .live: EmptyView()
     case .idle:
-      message("Not connected", "Connect in the AMT Remote window first.")
+      message("Not connected", "Connect in the main window first.")
     case .connecting:
       message("Connecting…", nil, isBusy: true)
     case .reconnecting(let reason, let attempt):
       message(
         "Reconnecting…",
-        "\(reason)\nThis is normal while the server restarts. Attempt \(attempt).", isBusy: true)
+        "\(reason)\nThis is normal while the computer restarts. Attempt \(attempt).", isBusy: true)
     case .failed(let reason):
       message("The remote screen isn't available", reason) {
         Button("Try Again") { model.openScreen() }

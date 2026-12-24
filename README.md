@@ -1,63 +1,43 @@
-# AMT Remote
+# AMT Remote (working title)
 
-A Mac app to manage the homelab server through Intel AMT: see its state, see and control its
-screen, and turn it on, off or restart it, even when NixOS or its network doesn't work.
+A Mac app to manage a computer through Intel AMT: see its state, see and control its screen, and turn it
+on, off or restart it, even when its system or network doesn't work.
 
-It talks straight to AMT with Apple's own frameworks. There is no relay and no other dependency.
-
-## Install
-
-On a Mac with Xcode:
-
-```bash
-bazel run -c opt //apps/amt-remote:install
-```
-
-This builds the app, signs it with your Apple Development certificate and copies it to
-`~/Applications`. Run it again to update. Without a certificate it is signed ad hoc, and the
-Keychain asks again after every update.
-
-## Use
-
-1. Enter the server's address and the AMT user name and password. The
-   password can stay in the Mac's Keychain, and is stored nowhere else.
-2. **Open Remote Screen** shows the screen. The first time, macOS asks to allow access to the
-   local network.
-3. With two displays connected, AMT may first ask which one to show: F1 switches, and Enter
-   accepts.
-
-| To do this                         | Use                                                                   |
-| ---------------------------------- | --------------------------------------------------------------------- |
-| Watch without touching anything    | View Only                                                             |
-| Send F1 to F12, Esc, Insert or Del | Keys, or the keyboard (hold fn for the F keys)                        |
-| Send Ctrl-Alt-Del                  | Its button. Linux restarts when it gets this.                         |
-| Fill the screen                    | The green window button. Move the pointer to the top for the toolbar. |
-| Open BIOS setup                    | Power, Restart into BIOS Setup                                        |
-| Turn on a remote screen that's off | Turn On Remote Screen, in the main window. It changes AMT's settings. |
-
-- **Power actions act like the physical buttons.** NixOS isn't shut down first. The app asks
-  before each one.
-- **The connection isn't encrypted.** The password itself isn't sent, but others on the network
-  could see the screen and what is typed.
-- **It works from home only**, since the way in from outside goes through the server itself.
-- When the server restarts, the screen connects again by itself.
-- Command shortcuts stay with the Mac, and keys go by their place on a US keyboard.
+It talks straight to AMT with Apple's own frameworks: no relay, no account, no third-party packages.
 
 ## Work on it
 
-| Task                         | Command                                                           |
-| ---------------------------- | ----------------------------------------------------------------- |
-| Test                         | `bazel test //apps/amt-remote/...`                                |
-| Format                       | `xcrun swift-format -i -r apps/amt-remote`                        |
-| Try the app without a server | `bazel run //apps/amt-remote:fake-amt`, then connect to 127.0.0.1 |
+You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 
-- `AMTKit` has the protocols and no interface: digest sign-in, WS-Management (port 16992), the
-  redirection port (16994) and the screen's RFB. `ScreenSession` and `RedirectionHandshake` take
-  bytes in and give bytes back, so tests need no network.
-- `App` has the windows.
-- `FakeAMT` plays the server, for `connection_test` and for `fake-amt`.
+| Task                                    | Command      |
+| --------------------------------------- | ------------ |
+| Lint, scan for secrets and test         | `just check` |
+| Build and open the app                  | `just run`   |
+| Start a pretend computer to connect to  | `just fake`  |
+| Format                                  | `just format` |
 
-These targets need macOS, so Bazel skips them on a Linux runner. **CI doesn't build or
-test this app**: run its tests on a Mac before you merge a change.
+`just fake` prints the sign-in for it. Connect to 127.0.0.1.
 
-The protocol code is ported from MeshCommander and MeshCentral. See [NOTICE](NOTICE).
+| Folder | What it has |
+| --- | --- |
+| `AMTKit` | The protocols, with no interface: digest sign-in, WS-Management (port 16992), the redirection port (16994) and the screen's RFB |
+| `App` | The windows, and `AppModel` and `ScreenModel` behind them |
+| `FakeAMT` | Plays the computer, for the tests and for `just fake` |
+| `MessageTests`, `ConnectionTests`, `AppTests` | Messages alone, the client against the fake, and the app's own logic |
+
+`project.yml` makes the Xcode project. The name and the app ID are placeholders until the owner decides.
+
+## Limits today
+
+- **Not encrypted.** The password itself isn't sent, but others on the network could see the screen and
+  what is typed. Newer machines (AMT firmware 16.1 and later) only accept encrypted connections, so the app
+  can't reach them yet.
+- No support for the consent code that some computers ask for.
+- One computer at a time, and keys go by their place on a US keyboard.
+- Power actions act like the physical buttons: the system isn't shut down first.
+
+## Where it came from
+
+`apps/amt-remote` in a private repository. The protocol code is
+ported from MeshCommander and MeshCentral: see [Notice.txt](App/Notice.txt). The license and notice ship
+inside the app, under Help, Acknowledgements.
