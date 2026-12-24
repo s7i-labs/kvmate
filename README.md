@@ -21,7 +21,8 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 | Take the store and website pictures     | `just store-pictures` |
 
 `just fake` prints the sign-in for it. Connect to 127.0.0.1. `just fake --plain` has no encryption,
-and `just fake --consent` asks for a code.
+and `just fake --consent` asks for a code. `just computer` is the same with QEMU behind it, so its screen, keyboard,
+serial port and power are real. `just computer-check` tries the app's connections against `just computer --plain`.
 What comes next is in [docs/PLAN.md](docs/PLAN.md).
 
 | Folder | What it has |

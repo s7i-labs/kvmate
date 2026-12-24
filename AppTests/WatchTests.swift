@@ -58,6 +58,7 @@ final class WatchTests: XCTestCase {
     XCTAssertEqual(titles(isStale: true, black: true), ["AMT isn't answering"])
     status.displays = []
     XCTAssertEqual(titles(), [Finding.noDisplay.title])
+    XCTAssertEqual(titles(black: false), [], "AMT doesn't count virtual displays")
     status.isAsleep = true
     XCTAssertEqual(titles(black: true), ["The computer is asleep"])
     XCTAssertEqual(status.powerText, "Asleep")

@@ -59,7 +59,8 @@ extension Finding {
         Finding(
           title: "The computer is asleep",
           advice: "Its remote screen may be black until it wakes.", canWake: true))
-    } else if status.power == .on, status.activeDisplays == 0 || lastPictureWasBlack == true {
+    } else if status.power == .on, lastPictureWasBlack ?? (status.activeDisplays == 0) {
+      // A picture says more than AMT's count, which leaves out virtual displays
       findings.append(.noDisplay)
     }
     if answersWhenOff == false {
