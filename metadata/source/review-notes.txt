@@ -13,7 +13,7 @@ NO HARDWARE NEEDED: THE DEMO
 PERMISSIONS
 • Local Network: macOS asks when someone first connects to a computer on their network, or chooses Find Computers. That looks for AMT's two ports on nearby addresses, only when asked, and sends no sign-in.
 • Outgoing connections: to reach the computer at the address the person types.
-• Incoming connections: only for the optional MCP server. It listens on 127.0.0.1, so other devices can't reach it. It's off until the person turns it on in Settings, and each request needs a secret token.
+• Incoming connections (com.apple.security.network.server): needed for the optional MCP server, which listens for requests from assistant software on the same Mac and responds to them. It's off by default. To see it, open Settings and turn on "Let assistants on this Mac see your computers". Then run this in Terminal: curl -i http://127.0.0.1:28716/mcp. KVMate answers 401, because the request has no token. It listens only on 127.0.0.1, so other devices can't reach it.
 • Notifications: asked for only when the person turns them on in Settings.
 • Files: to save a picture of the screen where the person chooses.
 
