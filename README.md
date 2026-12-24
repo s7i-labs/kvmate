@@ -17,13 +17,14 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 | Draw the windows into build/pictures    | `just pictures` |
 | Format                                  | `just format` |
 
-`just fake` prints the sign-in for it. Connect to 127.0.0.1. `just fake --plain` has no encryption.
+`just fake` prints the sign-in for it. Connect to 127.0.0.1. `just fake --plain` has no encryption,
+and `just fake --consent` asks for a code.
 What comes next is in [docs/PLAN.md](docs/PLAN.md).
 
 | Folder | What it has |
 | --- | --- |
 | `AMTKit` | The protocols, with no interface: digest sign-in, WS-Management (port 16993, or 16992 without encryption), the redirection port (16995, or 16994) and the screen's RFB |
-| `App` | The windows, and `AppModel` and `ScreenModel` behind them |
+| `App` | The windows, and `Library`, `ComputerModel` and `ScreenModel` behind them. `Demo.swift` is the pretend computer inside the app |
 | `FakeAMT` | Plays the computer, for the tests and for `just fake` |
 | `MessageTests`, `ConnectionTests`, `AppTests` | Messages alone, the client against the fake, and the app's own logic |
 
@@ -34,9 +35,8 @@ What comes next is in [docs/PLAN.md](docs/PLAN.md).
 - **Encryption depends on the computer.** The app uses it whenever it's offered, and firmware 16.1 and later
   accepts nothing else. Older computers may only offer unencrypted connections: the app asks first. Tested
   on one real computer, with AMT 16.1.42.
-- No support for the consent code that some computers ask for.
-- One computer at a time, and keys go by their place on a US keyboard.
-- Power actions act like the physical buttons: the system isn't shut down first.
+- Consent codes, and the clean Shut Down and Restart, are tested with the fake only.
+- Keys go by their place on a US keyboard, and text is typed as on one.
 
 ## Where it came from
 

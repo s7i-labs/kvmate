@@ -24,11 +24,3 @@ struct AcknowledgementsView: View {
     }
   }
 }
-
-struct AcknowledgementsButton: View {
-  @Environment(\.openWindow) private var openWindow
-
-  var body: some View {
-    Button("Acknowledgements") { openWindow(id: AcknowledgementsView.window) }
-  }
-}

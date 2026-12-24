@@ -29,6 +29,8 @@ final class AMTClientTests: XCTestCase {
     expected.serialOverLAN = true
     expected.storageRedirection = true
     expected.canBootToSetup = true
+    expected.canShutDown = true
+    expected.canRestart = true
     expected.screenTimeout = 3
     expected.activeDisplays = 2
     XCTAssertEqual(status, expected)
@@ -40,6 +42,7 @@ final class AMTClientTests: XCTestCase {
     let status = try await client().status()
     XCTAssertEqual(status.power, .off)
     XCTAssertNil(status.controlMode)
+    XCTAssertFalse(status.canShutDown, "Offered what AMT didn't list")
     XCTAssertNil(status.remoteScreen)
     XCTAssertFalse(status.screenReady)
   }
@@ -70,12 +73,34 @@ final class AMTClientTests: XCTestCase {
   }
 
   func testPowerActions() async throws {
-    for (action, state) in [(PowerAction.on, 2), (.off, 8), (.restart, 10)] {
+    for (action, state) in [
+      (PowerAction.on, 2), (.forceOff, 8), (.forceRestart, 10), (.shutDown, 12), (.restart, 14),
+    ] {
       amt.withState { $0.calls = [] }
       try await client().perform(action)
       XCTAssertEqual(
         calls, ["RequestPowerStateChange CIM_PowerManagementService", "power \(state)"])
     }
+  }
+
+  func testConsent() async throws {
+    let client = try client()
+    var needsCode = try await client.requestConsent()
+    XCTAssertTrue(needsCode)
+    needsCode = try await client.requestConsent()
+    XCTAssertTrue(needsCode)
+    XCTAssertEqual(calls, ["StartOptIn IPS_OptInService"], "Asked for a second code")
+
+    var isGiven = try await client.giveConsent(code: "000000")
+    XCTAssertFalse(isGiven)
+    isGiven = try await client.giveConsent(code: FakeAMT.consentCode)
+    XCTAssertTrue(isGiven)
+    needsCode = try await client.requestConsent()
+    XCTAssertFalse(needsCode)
+
+    try await client.cancelConsent()
+    needsCode = try await client.requestConsent()
+    XCTAssertTrue(needsCode)
   }
 
   func testRestartIntoSetup() async throws {
@@ -95,7 +120,7 @@ final class AMTClientTests: XCTestCase {
 
   func testPlainRestartClearsALeftoverSetupRequest() async throws {
     amt.withState { $0.objects["AMT_BootSettingData"] = [("BIOSSetup", "true")] }
-    try await client().perform(.restart)
+    try await client().perform(.forceRestart)
     let settings = amt.withState { $0.objects["AMT_BootSettingData"]! }
     XCTAssertTrue(settings.contains { $0 == ("BIOSSetup", "false") })
     XCTAssertEqual(calls.last, "power 10")

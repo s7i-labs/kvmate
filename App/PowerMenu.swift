@@ -3,36 +3,47 @@ import SwiftUI
 
 /// Every power action. Choosing one only asks: use it with `powerConfirmation`.
 struct PowerMenu: View {
-  let model: AppModel
+  let model: ComputerModel
   @Binding var asking: PowerAction?
+
+  /// The gentle ones first, and only when AMT offers them
+  private var gentle: [PowerAction] {
+    guard model.status.power == .on else { return [] }
+    return (model.status.canShutDown ? [.shutDown] : [])
+      + (model.status.canRestart ? [.restart] : [])
+  }
 
   private var actions: [PowerAction] {
     let setup = model.status.canBootToSetup == true
     return switch model.status.power {
-    case .on: [.restart] + (setup ? [.restartIntoSetup] : []) + [.off]
+    case .on: [.forceRestart] + (setup ? [.restartIntoSetup] : []) + [.forceOff]
     case .off, .hibernating: [.on] + (setup ? [.onIntoSetup] : [])
-    default: [.on, .restart, .off]
+    default: [.on, .forceRestart, .forceOff]
     }
   }
 
   var body: some View {
     Menu("Power", systemImage: "power") {
-      ForEach(actions, id: \.self) { action in
-        Button("\(action.title)…") { asking = action }
-      }
+      ForEach(gentle, id: \.self, content: button)
+      if !gentle.isEmpty { Divider() }
+      ForEach(actions, id: \.self, content: button)
     }
     .disabled(model.isWorking || model.phase != .connected)
+  }
+
+  private func button(_ action: PowerAction) -> some View {
+    Button("\(action.title)…") { asking = action }
   }
 }
 
 extension View {
-  func powerConfirmation(_ model: AppModel, asking: Binding<PowerAction?>) -> some View {
+  func powerConfirmation(_ model: ComputerModel, asking: Binding<PowerAction?>) -> some View {
     modifier(PowerConfirmation(model: model, asking: asking))
   }
 }
 
 private struct PowerConfirmation: ViewModifier {
-  let model: AppModel
+  let model: ComputerModel
   @Binding var asking: PowerAction?
   @Environment(\.openWindow) private var openWindow
 
@@ -47,7 +58,7 @@ private struct PowerConfirmation: ViewModifier {
           await model.perform(action)
           // Setup is no use without seeing it
           if action.opensSetup, model.problem == nil, model.status.screenReady {
-            openWindow(id: ScreenWindow.id)
+            openWindow(id: ScreenWindow.id, value: model.id)
           }
         }
       }
@@ -62,8 +73,10 @@ extension PowerAction {
   var title: String {
     switch self {
     case .on: "Power On"
-    case .off: "Power Off"
+    case .shutDown: "Shut Down"
     case .restart: "Restart"
+    case .forceOff: "Force Off"
+    case .forceRestart: "Force Restart"
     case .onIntoSetup: "Power On into BIOS Setup"
     case .restartIntoSetup: "Restart into BIOS Setup"
     }
@@ -77,10 +90,15 @@ extension PowerAction {
       "The computer stops at once, without shutting down first. Everything running on it is cut "
       + "off, and unsaved data is lost."
     let waits = "It then waits in BIOS setup, and nothing else runs on it until you leave it."
+    let asks =
+      "AMT asks the system to do this properly, so it can save its work first. It may take a few "
+      + "minutes, and a system that is stuck may not answer."
     return switch self {
+    case .shutDown, .restart: asks
     case .on: "This is like pressing the power button."
-    case .off: "This is like holding the power button. \(stops) It stays off until you turn it on."
-    case .restart: "This is like pressing a reset button. \(stops)"
+    case .forceOff:
+      "This is like holding the power button. \(stops) It stays off until you turn it on."
+    case .forceRestart: "This is like pressing a reset button. \(stops)"
     case .onIntoSetup: "This is like pressing the power button. \(waits)"
     case .restartIntoSetup: "This is like pressing a reset button. \(stops) \(waits)"
     }

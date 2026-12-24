@@ -1,5 +1,5 @@
 import AMTKit
-import CoreGraphics
+import AppKit
 import Foundation
 import Observation
 
@@ -23,32 +23,29 @@ final class ScreenModel {
   /// What couldn't be read, when part of the picture is missing
   var damage: String?
 
-  private let ports: AMTPorts
-  private var connection: ScreenConnection?
-  private var host = ""
-  private var credentials: Credentials?
-  private var security = ConnectionSecurity.plain
+  /// Text waiting for the person to agree that it's typed
+  var textToType: String?
+  /// A picture waiting for a place to be saved
+  var pictureToSave: Picture?
+  /// Where the screen is drawn
+  @ObservationIgnored weak var view: NSView?
+
+  typealias Connect = (@escaping @Sendable (ScreenConnection.Event) -> Void) -> any RemoteScreen
+  /// Makes a new connection, also after one was lost
+  private var connect: Connect?
+  private var connection: (any RemoteScreen)?
   private var hasSeveralDisplays = false
-  private var controlsCompression = false
   private var attempt = 0
   private var retry: Task<Void, Never>?
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
 
-  init(ports: AMTPorts = AMTPorts()) { self.ports = ports }
-
   var acceptsInput: Bool { phase == .live && !isViewOnly }
 
-  func start(
-    host: String, credentials: Credentials, security: ConnectionSecurity,
-    hasSeveralDisplays: Bool, controlsCompression: Bool
-  ) {
+  func start(hasSeveralDisplays: Bool, connect: @escaping Connect) {
     stop()
-    self.host = host
-    self.credentials = credentials
-    self.security = security
     self.hasSeveralDisplays = hasSeveralDisplays
-    self.controlsCompression = controlsCompression
+    self.connect = connect
     phase = .connecting
     open()
   }
@@ -57,7 +54,8 @@ final class ScreenModel {
     retry?.cancel()
     connection?.stop()
     connection = nil
-    credentials = nil
+    connect = nil
+    textToType = nil
     generation += 1
     attempt = 0
     image = nil
@@ -67,14 +65,10 @@ final class ScreenModel {
   }
 
   private func open() {
-    guard let credentials else { return }
+    guard let connect else { return }
     generation += 1
     let generation = generation
-    let new = ScreenConnection(
-      host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
-      credentials: credentials, security: security,
-      controlsCompression: controlsCompression
-    ) { [weak self] event in
+    let new = connect { [weak self] event in
       // The main queue keeps the events in order, which tasks don't promise
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
@@ -128,9 +122,47 @@ final class ScreenModel {
     connection?.send(key: key, down: down)
   }
 
+  func type(_ text: String) {
+    guard acceptsInput else { return }
+    connection?.type(text.compactMap(Key.typing))
+  }
+
   func movePointer(x: Int, y: Int, buttons: UInt8) {
     guard phase == .live else { return }
     connection?.movePointer(x: x, y: y, buttons: buttons)
+  }
+}
+
+// MARK: Pictures and size
+
+extension ScreenModel {
+  var pngPicture: Data? {
+    image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+  }
+
+  func savePicture() { pictureToSave = pngPicture.map(Picture.init(data:)) }
+
+  /// Makes the window fit the picture, one point for each remote pixel, or as near as this
+  /// Mac's display allows
+  func showActualSize() {
+    guard let image, let view, let window = view.window, let display = window.screen,
+      !window.styleMask.contains(.fullScreen)
+    else { return }
+    let around = CGSize(
+      width: window.frame.width - view.bounds.width,
+      height: window.frame.height - view.bounds.height)
+    let room = display.visibleFrame
+    let scale = min(
+      1, (room.width - around.width) / CGFloat(image.width),
+      (room.height - around.height) / CGFloat(image.height))
+    var frame = window.frame
+    let top = frame.maxY
+    frame.size = CGSize(
+      width: (CGFloat(image.width) * scale + around.width).rounded(),
+      height: (CGFloat(image.height) * scale + around.height).rounded())
+    frame.origin.x = max(room.minX, min(frame.minX, room.maxX - frame.width))
+    frame.origin.y = max(room.minY, min(top, room.maxY) - frame.height)
+    window.setFrame(frame, display: true, animate: true)
   }
 }
 

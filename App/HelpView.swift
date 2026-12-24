@@ -1,0 +1,67 @@
+import SwiftUI
+
+struct HelpView: View {
+  static let window = "help"
+
+  private static let topics: [(title: String, text: String)] = [
+    (
+      "What you need",
+      "A computer with Intel AMT, usually a business model with vPro, connected to a "
+        + "network that this Mac can reach. AMT has to be set up on it first: look for Intel AMT "
+        + "or MEBx in its BIOS setup, and choose a password there."
+    ),
+    (
+      "Connect",
+      "Enter the computer's address and its AMT password. The user name is admin unless you "
+        + "changed it. This isn't the password of the system that runs on the computer."
+    ),
+    (
+      "The question about trust",
+      "AMT makes its own certificate, so the first connection asks whether to trust it. The app "
+        + "remembers your answer and warns you if the certificate changes."
+    ),
+    (
+      "The code on the display",
+      "Some computers want someone in front of them to agree. They show a six-digit code on "
+        + "their own display, and you type it here."
+    ),
+    (
+      "Typing",
+      "Click the remote screen and type. Shortcuts with Command stay on this Mac. The Keys menu "
+        + "has the others, such as Ctrl-Alt-Del. Paste shows you the text and then types it, as "
+        + "on a US keyboard."
+    ),
+    (
+      "Power",
+      "Shut Down and Restart ask the system to stop properly. They appear when AMT offers them. "
+        + "The Force actions cut the computer off at once, and unsaved work is lost."
+    ),
+    (
+      "A black screen",
+      "Many computers draw nothing when no display is connected. Connect one, or a small plug "
+        + "that acts as one. If the display is only asleep, press a key."
+    ),
+    (
+      "If it can't connect",
+      "Check that System Settings, Privacy & Security, Local Network allows this app. AMT "
+        + "answers even when the computer is off, as long as it has power and a network cable. If "
+        + "the computer has several network ports, usually only one of them works with AMT."
+    ),
+  ]
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        ForEach(Self.topics, id: \.title) { topic in
+          VStack(alignment: .leading, spacing: 4) {
+            Text(topic.title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(topic.text)
+          }
+        }
+      }
+      .textSelection(.enabled)
+      .padding(24)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}

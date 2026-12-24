@@ -1,0 +1,337 @@
+import AMTKit
+import Foundation
+import Observation
+
+/// AMT's ports are fixed. Tests use others.
+struct AMTPorts {
+  var management = AMTClient.httpPort
+  var secureManagement = AMTClient.httpsPort
+  var screen = ScreenConnection.redirectionPort
+  var secureScreen = ScreenConnection.secureRedirectionPort
+}
+
+/// One computer: signing in, its status, and what can be done with it
+@MainActor @Observable
+final class ComputerModel: Identifiable {
+  enum Phase: Equatable { case signedOut, connecting, connected }
+
+  /// What only the person can decide before the password is used
+  enum Question: Equatable {
+    case newCertificate(CertificateFingerprint)
+    case changedCertificate(CertificateFingerprint)
+    case notEncrypted
+    /// It was encrypted before
+    case noLongerEncrypted
+  }
+
+  /// The computer shows a code, and wants it before it shows its screen
+  enum Consent: Equatable { case requesting, needsCode, wrongCode }
+
+  let id: Computer.ID
+  /// As saved. The fields below are what's being typed.
+  private(set) var computer: Computer
+  var name: String { didSet { if name != oldValue { rename() } } }
+  var host: String { didSet { if host != oldValue { signInChanged() } } }
+  var username: String { didSet { if username != oldValue { signInChanged() } } }
+  var password = "" { didSet { passwordIsSaved = false } }
+  var remembersPassword: Bool
+
+  private(set) var phase = Phase.signedOut
+  private(set) var status = AMTStatus()
+  /// A change is on its way to AMT
+  private(set) var isWorking = false
+  private(set) var isStale = false
+  private(set) var security = ConnectionSecurity.plain
+  private(set) var consent: Consent?
+  var problem: String?
+  var question: Question?
+
+  let screen = ScreenModel()
+  private let passwords: any PasswordStore
+  private let ports: AMTPorts
+  /// Called with the computer as it was, after it changed
+  private let onChange: (Computer) -> Void
+  /// The password came from the Keychain, for the address and name shown
+  private var passwordIsSaved = false
+  private var client: (any Management)?
+  private var credentials: Credentials?
+  private var connecting: Task<Void, Never>?
+  private var refreshing: Task<Void, Never>?
+
+  init(
+    computer: Computer, passwords: any PasswordStore, ports: AMTPorts = AMTPorts(),
+    onChange: @escaping (Computer) -> Void
+  ) {
+    id = computer.id
+    self.computer = computer
+    self.passwords = passwords
+    self.ports = ports
+    self.onChange = onChange
+    name = computer.name
+    host = computer.host
+    username = computer.username
+    remembersPassword = computer.remembersPassword
+    loadPassword()
+  }
+
+  var title: String {
+    if !name.isEmpty { return name }
+    return computer.host.isEmpty ? "New Computer" : computer.host
+  }
+
+  var canConnect: Bool {
+    phase == .signedOut
+      && (computer.isDemo || !address.isEmpty && !username.isEmpty && !password.isEmpty)
+  }
+
+  // MARK: What is saved
+
+  private var address: String { host.trimmingCharacters(in: .whitespaces) }
+
+  private func save(_ body: (inout Computer) -> Void) {
+    let old = computer
+    body(&computer)
+    if computer != old { onChange(old) }
+  }
+
+  private func rename() { save { $0.name = name.trimmingCharacters(in: .whitespaces) } }
+
+  /// Fills in the saved password, if there is one for this address and name
+  private func loadPassword() {
+    guard !computer.isDemo,
+      let saved = passwords.password(host: address, username: username)
+    else { return }
+    password = saved
+    passwordIsSaved = true
+  }
+
+  /// A saved password belongs to one computer, and must never be tried on another
+  private func signInChanged() {
+    guard phase == .signedOut else { return }
+    if passwordIsSaved { password = "" }
+    if password.isEmpty { loadPassword() }
+  }
+
+  // MARK: Connecting
+
+  func connect() {
+    guard canConnect else { return }
+    host = address
+    let credentials = Credentials(username: username, password: password)
+    save {
+      // A certificate is trusted for one address
+      if $0.host.lowercased() != host.lowercased() { $0.trust = nil }
+      $0.host = host
+      $0.username = username
+      $0.remembersPassword = remembersPassword
+    }
+    problem = nil
+    question = nil
+    phase = .connecting
+    connecting = Task {
+      do {
+        guard let security = try await chooseSecurity() else {
+          phase = .signedOut
+          return
+        }
+        let client = try makeClient(credentials, security)
+        let status = try await client.status()
+        try Task.checkCancellation()
+        self.security = security
+        if security == .tls(trusting: nil) { save { $0.trust = "system" } }
+        self.client = client
+        self.credentials = credentials
+        self.status = status
+        isStale = false
+        phase = .connected
+        savePassword()
+        keepRefreshing()
+      } catch AMTError.untrusted(let fingerprint) {
+        phase = .signedOut
+        question =
+          [nil, "plain"].contains(computer.trust)
+          ? .newCertificate(fingerprint) : .changedCertificate(fingerprint)
+      } catch {
+        phase = .signedOut
+        if !(error is CancellationError) { problem = error.localizedDescription }
+      }
+    }
+  }
+
+  private func makeClient(_ credentials: Credentials, _ security: ConnectionSecurity) throws
+    -> any Management
+  {
+    if computer.isDemo { return DemoComputer() }
+    return try AMTClient(
+      host: host, port: security.isEncrypted ? ports.secureManagement : ports.management,
+      credentials: credentials, security: security)
+  }
+
+  /// Encrypted whenever the computer offers it. Nil when the person has to agree first.
+  private func chooseSecurity() async throws -> ConnectionSecurity? {
+    if computer.isDemo { return .tls(trusting: CertificateFingerprint("Demo")) }
+    let (host, ports) = (host, ports)
+    async let secure = PortCheck.answer(host: host, port: ports.secureManagement)
+    async let plain = PortCheck.answer(host: host, port: ports.management)
+    if await secure == .open {
+      return .tls(
+        trusting: computer.trust.flatMap {
+          ["plain", "system"].contains($0) ? nil : CertificateFingerprint($0)
+        })
+    }
+    if case .closed(let reason) = await plain { throw AMTError.unreachable(reason) }
+    try Task.checkCancellation()
+    if computer.trust == "plain" { return .plain }
+    question = computer.trust == nil ? .notEncrypted : .noLongerEncrypted
+    return nil
+  }
+
+  /// The person agrees to what was asked, and connecting goes on
+  func accept(_ question: Question) {
+    save {
+      switch question {
+      case .newCertificate(let fingerprint), .changedCertificate(let fingerprint):
+        $0.trust = fingerprint.description
+      case .notEncrypted, .noLongerEncrypted: $0.trust = "plain"
+      }
+    }
+    connect()
+  }
+
+  func cancelConnecting() { connecting?.cancel() }
+
+  func disconnect() {
+    connecting?.cancel()
+    refreshing?.cancel()
+    screen.stop()
+    consent = nil
+    client = nil
+    credentials = nil
+    phase = .signedOut
+    problem = nil
+    password = ""
+    if remembersPassword { loadPassword() }
+  }
+
+  private func savePassword() {
+    guard !computer.isDemo else { return }
+    do {
+      if remembersPassword {
+        try passwords.save(password, host: host, username: username)
+        password = ""
+      } else {
+        try passwords.remove(host: host, username: username)
+      }
+    } catch {
+      problem = "The password couldn't be saved in the Keychain: \(error.localizedDescription)"
+    }
+  }
+
+  // MARK: Status and changes
+
+  private func keepRefreshing() {
+    refreshing?.cancel()
+    refreshing = Task { [weak self] in
+      while true {
+        do { try await Task.sleep(for: .seconds(10)) } catch { return }
+        guard let self else { return }
+        await refresh()
+      }
+    }
+  }
+
+  func refresh() async {
+    guard let client, !isWorking else { return }
+    do {
+      let status = try await client.status()
+      guard client === self.client else { return }
+      self.status = status
+      isStale = false
+    } catch {
+      if client === self.client, !(error is CancellationError) { isStale = true }
+    }
+  }
+
+  func perform(_ action: PowerAction) async {
+    await change { try await $0.perform(action) }
+  }
+
+  func enableRemoteScreen() async {
+    await change { try await $0.enableRemoteScreen() }
+  }
+
+  private func change(_ body: (any Management) async throws -> Void) async {
+    guard let client, !isWorking else { return }
+    isWorking = true
+    do {
+      try await body(client)
+    } catch {
+      if client === self.client { problem = error.localizedDescription }
+    }
+    isWorking = false
+    await refresh()
+  }
+
+  // MARK: The remote screen
+
+  func openScreen() {
+    guard phase == .connected, consent == nil else { return }
+    guard status.consentRequired == true else { return startScreen() }
+    consent = .requesting
+    withConsent { client in
+      if try await client.requestConsent() { return .needsCode }
+      return nil
+    }
+  }
+
+  func giveConsent(code: String) {
+    consent = .requesting
+    withConsent { client in
+      if try await client.giveConsent(code: code) { return nil }
+      // A wrong code may have taken the old one away
+      return try await client.requestConsent() ? .wrongCode : nil
+    }
+  }
+
+  func cancelConsent() {
+    consent = nil
+    guard let client else { return }
+    Task { try? await client.cancelConsent() }
+  }
+
+  /// Opens the screen once nothing more is needed
+  private func withConsent(_ step: @escaping (any Management) async throws -> Consent?) {
+    guard let client else { return }
+    Task {
+      do {
+        let next = try await step(client)
+        guard client === self.client, consent != nil else { return }
+        consent = next
+        if next == nil { startScreen() }
+      } catch {
+        guard client === self.client else { return }
+        consent = nil
+        problem = error.localizedDescription
+      }
+    }
+  }
+
+  private func startScreen() {
+    guard let credentials, let client else { return }
+    let demo = client as? DemoComputer
+    let (host, security, ports) = (host, security, ports)
+    let controlsCompression = (status.majorVersion ?? 0) >= 16
+    screen.start(hasSeveralDisplays: (status.activeDisplays ?? 0) > 1) { onEvent in
+      if let demo { return DemoScreen(computer: demo, onEvent: onEvent) }
+      return ScreenConnection(
+        host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
+        credentials: credentials, security: security, controlsCompression: controlsCompression,
+        onEvent: onEvent)
+    }
+  }
+
+  func closeScreen() {
+    if consent != nil { cancelConsent() }
+    screen.stop()
+  }
+}

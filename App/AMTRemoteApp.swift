@@ -2,27 +2,39 @@ import SwiftUI
 
 @main
 struct AMTRemoteApp: App {
-  @State private var model = AppModel()
+  @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+  @State private var library = Library()
 
   var body: some Scene {
-    Window("AMT Remote", id: "main") {
-      MainView(model: model)
-    }
-    .windowResizability(.contentSize)
-    .commands {
-      CommandGroup(replacing: .help) { AcknowledgementsButton() }
-    }
+    Window("AMT Remote", id: MainView.window) { MainView(library: library) }
+      .defaultSize(width: 760, height: 620)
+      .commands { AppCommands(library: library) }
 
-    Window("Remote Screen", id: ScreenWindow.id) {
-      ScreenWindow(model: model, screen: model.screen)
+    // One window for each computer. Opening it again brings it to the front.
+    WindowGroup("Remote Screen", id: ScreenWindow.id, for: Computer.ID.self) { $id in
+      if let model = library[id] {
+        ScreenWindow(model: model, screen: model.screen)
+      } else {
+        ContentUnavailableView("This computer was removed", systemImage: "desktopcomputer")
+      }
     }
     .defaultSize(width: 1100, height: 720)
     .restorationBehavior(.disabled)
     .defaultLaunchBehavior(.suppressed)
+
+    Window("AMT Remote Help", id: HelpView.window) { HelpView() }
+      .defaultSize(width: 560, height: 640)
+      .restorationBehavior(.disabled)
+      .defaultLaunchBehavior(.suppressed)
 
     Window("Acknowledgements", id: AcknowledgementsView.window) { AcknowledgementsView() }
       .defaultSize(width: 620, height: 520)
       .restorationBehavior(.disabled)
       .defaultLaunchBehavior(.suppressed)
   }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  /// A remote screen stays open when the list of computers is closed
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

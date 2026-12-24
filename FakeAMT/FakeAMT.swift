@@ -7,6 +7,8 @@ import Security
 /// redirection port with a remote screen. For tests, and for trying the app without a server.
 public final class FakeAMT: @unchecked Sendable {
   public static let username = "admin"
+  /// What the fake shows on its display when it wants consent
+  public static let consentCode = "123456"
   /// Not a real password. This only opens the fake.
   public static let password = "fake-Passw0rd"  // scan:allow opens only the fake
   static let realm = "Digest:00000000000000000000000000000000"
@@ -123,11 +125,16 @@ public final class FakeAMT: @unchecked Sendable {
 
   // MARK: Management
 
+  private static func powered(_ state: String) -> [(String, String)] {
+    [("PowerState", state)]
+      + ["8", "10", "12", "14"].map { ("AvailableRequestedPowerStates", $0) }
+  }
+
   static let defaultObjects: [String: [(String, String)]] = [
-    "CIM_ServiceAvailableToElement": [("PowerState", "2")],
+    "CIM_ServiceAvailableToElement": powered("2"),
     "AMT_GeneralSettings": [("HostName", "fake-server")],
     "IPS_HostBasedSetupService": [("CurrentControlMode", "2")],
-    "IPS_OptInService": [("OptInRequired", "0")],
+    "IPS_OptInService": [("OptInRequired", "0"), ("OptInState", "0")],
     "AMT_RedirectionService": [
       ("ElementName", "Intel(r) AMT Redirection Service"), ("EnabledState", "32771"),
       ("ListenerEnabled", "true"),
@@ -183,16 +190,26 @@ public final class FakeAMT: @unchecked Sendable {
         return xml(properties)
       default:
         state.calls.append("\(action) \(name)")
+        var result = 0
+        switch action {
+        case "StartOptIn": set("OptInState", "2")
+        case "CancelOptIn": set("OptInState", "0")
+        case "SendOptInCode":
+          let isRight = message.contains("OptInCode>\(Self.consentCode)<")
+          // A wrong code takes the old one away
+          set("OptInState", isRight ? "3" : "0")
+          result = isRight ? 0 : 2066
+        default: break
+        }
         if name == "CIM_KVMRedirectionSAP" { set("EnabledState", "6") }
         if let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
           state.calls.append("power \(power)")
-          state.objects["CIM_ServiceAvailableToElement"] = [
-            ("PowerState", power == "8" ? "8" : "2")
-          ]
+          state.objects["CIM_ServiceAvailableToElement"] = Self.powered(
+            ["8", "12"].contains(power) ? "8" : "2")
           state.screenOpensAt = Date() + 6
           queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
         }
-        return "<g:\(action)_OUTPUT xmlns:g=\"\(uri)\"><g:ReturnValue>0</g:ReturnValue>"
+        return "<g:\(action)_OUTPUT xmlns:g=\"\(uri)\"><g:ReturnValue>\(result)</g:ReturnValue>"
           + "</g:\(action)_OUTPUT>"
       }
     }

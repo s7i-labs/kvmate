@@ -40,6 +40,9 @@ public struct AMTStatus: Equatable, Sendable {
   public var serialOverLAN: Bool?
   public var storageRedirection: Bool?
   public var canBootToSetup: Bool?
+  /// Whether AMT can ask the system to shut down or restart, instead of cutting it off
+  public var canShutDown = false
+  public var canRestart = false
   /// Minutes without input after which AMT closes the remote screen
   public var screenTimeout: Int?
   public var activeDisplays: Int?
@@ -51,16 +54,19 @@ public struct AMTStatus: Equatable, Sendable {
 }
 
 public enum PowerAction: CaseIterable, Sendable {
-  case on, off, restart, onIntoSetup, restartIntoSetup
+  case on, shutDown, restart, forceOff, forceRestart, onIntoSetup, restartIntoSetup
 
+  var turnsOff: Bool { self == .forceOff || self == .shutDown }
   var intoSetup: Bool { self == .onIntoSetup || self == .restartIntoSetup }
 
   /// CIM_PowerManagementService.RequestPowerStateChange
   var requestedState: Int {
     switch self {
     case .on, .onIntoSetup: 2
-    case .off: 8
-    case .restart, .restartIntoSetup: 10
+    case .forceOff: 8
+    case .forceRestart, .restartIntoSetup: 10
+    case .shutDown: 12
+    case .restart: 14
     }
   }
 }

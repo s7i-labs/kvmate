@@ -3,7 +3,7 @@ import FakeAMT
 import XCTest
 
 /// Holds passwords in memory, so that tests never touch the Mac's Keychain
-private final class FakePasswords: PasswordStore {
+final class FakePasswords: PasswordStore {
   var saved: [String: String] = [:]
   func password(host: String, username: String) -> String? { saved["\(username)@\(host)"] }
   func save(_ password: String, host: String, username: String) {
@@ -13,11 +13,11 @@ private final class FakePasswords: PasswordStore {
 }
 
 @MainActor
-final class AppModelTests: XCTestCase {
+final class ComputerModelTests: XCTestCase {
   private var amt: FakeAMT!
   private var settings: UserDefaults!
   private let passwords = FakePasswords()
-  private let suite = "AppModelTests-\(UUID().uuidString)"
+  private let suite = "ComputerModelTests-\(UUID().uuidString)"
 
   override func setUp() async throws {
     amt = try FakeAMT()
@@ -33,10 +33,14 @@ final class AppModelTests: XCTestCase {
   private lazy var ports = AMTPorts(
     management: amt.httpPort, secureManagement: 1, screen: amt.redirectionPort, secureScreen: 1)
 
-  private func model() -> AppModel {
-    AppModel(
-      settings: settings, passwords: passwords,
-      ports: ports)
+  /// The computer that the app shows first, as after opening it again
+  private func model() -> ComputerModel { library().computers[0] }
+
+  private var libraries: [Library] = []
+  private func library() -> Library {
+    // Kept, since a computer needs its library to be saved
+    libraries.append(Library(settings: settings, passwords: passwords, ports: ports))
+    return libraries.last!
   }
 
   private func wait(_ what: String, until isTrue: () -> Bool) async throws {
@@ -44,7 +48,7 @@ final class AppModelTests: XCTestCase {
     XCTAssertTrue(isTrue(), "Waited for: \(what)")
   }
 
-  private func connected() async throws -> AppModel {
+  private func connected() async throws -> ComputerModel {
     let model = model()
     model.host = " 127.0.0.1 "
     model.password = FakeAMT.password
@@ -75,6 +79,8 @@ final class AppModelTests: XCTestCase {
     model.host = "127.0.0.1"
     model.password = FakeAMT.password
     model.remembersPassword = false
+    model.connect()
+    try await wait("the question") { model.question != nil }
     model.accept(.notEncrypted)
     try await wait("a connection") { model.phase == .connected }
     model.disconnect()
@@ -108,6 +114,8 @@ final class AppModelTests: XCTestCase {
     let model = model()
     model.host = "127.0.0.1"
     model.password = "wrong"
+    model.connect()
+    try await wait("the question") { model.question != nil }
     model.accept(.notEncrypted)
     try await wait("the refusal") { model.phase == .signedOut }
     XCTAssertEqual(model.problem, AMTError.wrongPassword.localizedDescription)
@@ -123,7 +131,7 @@ final class AppModelTests: XCTestCase {
     return fake
   }
 
-  private func fingerprintAsked(by model: AppModel) async throws -> CertificateFingerprint {
+  private func fingerprintAsked(by model: ComputerModel) async throws -> CertificateFingerprint {
     model.host = "127.0.0.1"
     model.password = FakeAMT.password
     model.connect()
@@ -202,7 +210,7 @@ final class AppModelTests: XCTestCase {
 
   func testPowerActionUpdatesTheStatus() async throws {
     let model = try await connected()
-    await model.perform(.off)
+    await model.perform(.forceOff)
     XCTAssertEqual(model.status.power, .off)
     XCTAssertNil(model.problem)
   }
@@ -243,6 +251,50 @@ final class AppModelTests: XCTestCase {
     model.screen.press(Key.escape)
     try await wait("the key") { amt.withState { $0.input.count } == 2 }
     XCTAssertEqual(amt.withState { $0.input.map(\.last) }, [0x1B, 0x1B])
+  }
+
+  // MARK: Consent and typing
+
+  func testAsksForTheCodeBeforeTheScreen() async throws {
+    amt.withState {
+      $0.objects["IPS_OptInService"] = [("OptInRequired", "1"), ("OptInState", "0")]
+    }
+    let model = try await connected()
+    model.openScreen()
+    try await wait("the code") { model.consent == .needsCode }
+    XCTAssertEqual(model.screen.phase, .idle)
+    model.giveConsent(code: "000000")
+    try await wait("the refusal") { model.consent == .wrongCode }
+    XCTAssertEqual(model.screen.phase, .idle)
+    model.giveConsent(code: FakeAMT.consentCode)
+    try await wait("the picture") { model.screen.image != nil }
+    XCTAssertNil(model.consent)
+  }
+
+  func testCancelledConsentOpensNothing() async throws {
+    amt.withState {
+      $0.objects["IPS_OptInService"] = [("OptInRequired", "1"), ("OptInState", "0")]
+    }
+    let model = try await connected()
+    model.openScreen()
+    model.closeScreen()
+    try await wait("the end of the request") {
+      amt.withState { $0.calls.contains("CancelOptIn IPS_OptInService") }
+    }
+    XCTAssertNil(model.consent)
+    XCTAssertEqual(model.screen.phase, .idle)
+  }
+
+  func testTypesText() async throws {
+    let model = try await connected()
+    model.openScreen()
+    try await wait("the picture") { model.screen.phase == .live }
+    model.screen.type("aB\né")
+    try await wait("the keys") { amt.withState { $0.input.count } == 6 }
+    // Each is pressed and let go, and é is left out
+    XCTAssertEqual(
+      amt.withState { $0.input.map { UInt32($0[6]) << 8 | UInt32($0[7]) } },
+      [0x61, 0x61, 0x42, 0x42, Key.enter, Key.enter])
   }
 }
 

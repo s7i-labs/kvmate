@@ -14,7 +14,7 @@ struct ScreenView: NSViewRepresentable {
   }
 }
 
-final class RemoteScreenView: NSView {
+final class RemoteScreenView: NSView, NSMenuItemValidation {
   private let screen: ScreenModel
   private var imageSize = CGSize.zero
   /// What was sent for each key that is down, so that letting go matches
@@ -28,6 +28,7 @@ final class RemoteScreenView: NSView {
     wantsLayer = true
     layer?.contentsGravity = .resizeAspect
     layer?.backgroundColor = .black
+    screen.view = self
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
     setAccessibilityLabel("Remote screen")
@@ -117,6 +118,27 @@ final class RemoteScreenView: NSView {
       screen.send(key: key, down: true)
     } else if keysDown.removeValue(forKey: event.keyCode) != nil {
       screen.send(key: key, down: false)
+    }
+  }
+
+  // MARK: The Edit menu
+
+  @objc func copy(_ sender: Any?) {
+    guard let picture = screen.pngPicture else { return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setData(picture, forType: .png)
+  }
+
+  @objc func paste(_ sender: Any?) {
+    screen.textToType = NSPasteboard.general.string(forType: .string)
+  }
+
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    switch item.action {
+    case #selector(copy(_:)): screen.image != nil
+    case #selector(paste(_:)):
+      screen.acceptsInput && NSPasteboard.general.availableType(from: [.string]) != nil
+    default: true
     }
   }
 

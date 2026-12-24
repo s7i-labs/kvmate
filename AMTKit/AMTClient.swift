@@ -3,7 +3,7 @@ import Foundation
 /// Reads and changes AMT over WS-Management (HTTPS on port 16993, or HTTP on 16992).
 ///
 /// The order of the calls for boot settings and features follows MeshCommander (see NOTICE).
-public actor AMTClient {
+public actor AMTClient: Management {
   public static let httpPort = 16992
   public static let httpsPort = 16993
 
@@ -47,7 +47,11 @@ public actor AMTClient {
 
   public func status() async throws -> AMTStatus {
     var status = AMTStatus()
-    status.power = try await power()
+    let service = try await enumerate("CIM_ServiceAvailableToElement").first
+    status.power = service?.int("PowerState").map(PowerState.init(cim:))
+    let offered = service?.values("AvailableRequestedPowerStates") ?? []
+    status.canShutDown = offered.contains("\(PowerAction.shutDown.requestedState)")
+    status.canRestart = offered.contains("\(PowerAction.restart.requestedState)")
     status.version = version
     status.hostName = try await optional("AMT_GeneralSettings")?["HostName"]
     status.controlMode = try await optional("IPS_HostBasedSetupService")?
@@ -87,7 +91,7 @@ public actor AMTClient {
   // MARK: Changes
 
   public func perform(_ action: PowerAction) async throws {
-    if action != .off { try await prepareBoot(intoSetup: action.intoSetup) }
+    if !action.turnsOff { try await prepareBoot(intoSetup: action.intoSetup) }
     try await invoke(
       "RequestPowerStateChange", on: "CIM_PowerManagementService",
       "<r:PowerState>\(action.requestedState)</r:PowerState>"
@@ -153,6 +157,30 @@ public actor AMTClient {
     guard Self.screenEnabled(try await get("CIM_KVMRedirectionSAP")) else {
       throw AMTError.notApplied("the remote screen is still off")
     }
+  }
+
+  // MARK: Consent
+
+  public func requestConsent() async throws -> Bool {
+    switch try await get("IPS_OptInService").int("OptInState") {
+    case 3, 4: return false  // Given, or in use
+    case 2: return true  // The code is already on the display
+    default:
+      try await invoke("StartOptIn", on: "IPS_OptInService", "")
+      return true
+    }
+  }
+
+  public func giveConsent(code: String) async throws -> Bool {
+    do {
+      try await invoke(
+        "SendOptInCode", on: "IPS_OptInService", "<r:OptInCode>\(xmlEscaped(code))</r:OptInCode>")
+      return true
+    } catch AMTError.methodFailed { return false }
+  }
+
+  public func cancelConsent() async throws {
+    try await invoke("CancelOptIn", on: "IPS_OptInService", "")
   }
 
   // MARK: Messages

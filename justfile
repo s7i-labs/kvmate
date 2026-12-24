@@ -31,7 +31,7 @@ build: generate
 run: build
     open "build/Build/Products/Debug/AMT Remote.app"
 
-# A pretend computer on this Mac: connect to 127.0.0.1. `just fake --plain` for one without encryption
+# A pretend computer on this Mac: connect to 127.0.0.1. Also --plain (no encryption) and --consent
 fake *options: generate
     xcodebuild build {{ project }} -scheme fake-amt -destination 'platform=macOS' -quiet
     build/Build/Products/Debug/fake-amt {{ options }}

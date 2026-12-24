@@ -21,30 +21,42 @@ final class PictureTests: XCTestCase {
       amt.stop()
       settings.removePersistentDomain(forName: suite)
     }
-    let model = AppModel(
+    let library = Library(
       settings: settings, passwords: NoPasswords(),
       ports: AMTPorts(
         management: 1, secureManagement: amt.httpPort, screen: 1, secureScreen: amt.redirectionPort)
     )
+    let model = library.computers[0]
     model.host = "127.0.0.1"
-    try await draw(SignInView(model: model).frame(width: 460).fixedSize(), "1-sign-in")
+    try await draw(
+      SignInView(model: model, showDemo: {}).frame(width: 500, height: 420), "1-sign-in")
     model.password = "wrong"
     model.connect()
     try await wait { model.question != nil }
     let question = try XCTUnwrap(model.question)
     model.accept(question)
     try await wait { model.problem != nil }
-    try await draw(SignInView(model: model).frame(width: 460).fixedSize(), "2-wrong-password")
+    try await draw(SignInView(model: model).frame(width: 500, height: 420), "2-wrong-password")
 
     model.password = FakeAMT.password
     model.connect()
     try await wait { model.phase == .connected }
-    try await draw(StatusView(model: model).frame(width: 460).fixedSize(), "3-status")
+    try await draw(StatusView(model: model).frame(width: 500, height: 560), "3-status")
     // The window connects by itself when it appears
     try await draw(
       ScreenWindow(model: model, screen: model.screen).frame(width: 900, height: 520), "4-screen"
     ) { model.screen.phase == .live && model.screen.image != nil }
     model.disconnect()
+
+    try await draw(TypeTextSheet(screen: model.screen, text: "ls -l\ncafé"), "5-type")
+    try await draw(ConsentSheet(model: model) {}, "6-consent")
+    try await draw(HelpView().frame(width: 560, height: 700), "7-help")
+    library.showDemo()
+    let demo = try XCTUnwrap(library[Computer.demoID])
+    try await wait { demo.phase == .connected }
+    try await draw(
+      ScreenWindow(model: demo, screen: demo.screen).frame(width: 900, height: 560), "8-demo"
+    ) { demo.screen.phase == .live && demo.screen.image != nil }
   }
 
   private func wait(until isTrue: () -> Bool) async throws {

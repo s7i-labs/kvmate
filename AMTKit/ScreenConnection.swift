@@ -4,7 +4,7 @@ import os
 
 /// One remote screen session over TCP (redirection port 16995 with TLS, or 16994 without).
 /// Everything runs on `queue`, and so do the calls to `onEvent`.
-public final class ScreenConnection: @unchecked Sendable {
+public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
   public static let redirectionPort = 16994
   public static let secureRedirectionPort = 16995
 
@@ -100,6 +100,19 @@ public final class ScreenConnection: @unchecked Sendable {
       send(
         keys.flatMap { ScreenSession.key($0, down: true) }
           + keys.reversed().flatMap { ScreenSession.key($0, down: false) })
+    }
+  }
+
+  /// Presses keys one after another, slowly enough for AMT. Stops when the session does.
+  public func type(_ keys: [UInt32]) {
+    queue.async { [self] in typeNext(keys[...]) }
+  }
+
+  private func typeNext(_ keys: ArraySlice<UInt32>) {
+    guard isReady, let key = keys.first else { return }
+    send(ScreenSession.key(key, down: true) + ScreenSession.key(key, down: false))
+    queue.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+      self?.typeNext(keys.dropFirst())
     }
   }
 

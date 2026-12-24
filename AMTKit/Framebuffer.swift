@@ -10,6 +10,14 @@ public struct Framebuffer: Sendable, Equatable {
     pixels = Array(repeating: 0xFF00_0000, count: width * height)
   }
 
+  /// Nil unless there is one value for each pixel
+  public init?(width: Int, height: Int, pixels: [UInt32]) {
+    guard pixels.count == width * height else { return nil }
+    self.width = width
+    self.height = height
+    self.pixels = pixels
+  }
+
   public subscript(x: Int, y: Int) -> UInt32 { pixels[y * width + x] }
 
   /// Copies a tile in, leaving out what falls outside the screen

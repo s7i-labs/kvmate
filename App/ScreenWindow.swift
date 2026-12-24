@@ -4,9 +4,10 @@ import SwiftUI
 struct ScreenWindow: View {
   static let id = "screen"
 
-  let model: AppModel
+  let model: ComputerModel
   @Bindable var screen: ScreenModel
   @State private var asking: PowerAction?
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     ScreenView(screen: screen)
@@ -30,7 +31,26 @@ struct ScreenWindow: View {
       .background(.black)
       .toolbar { toolbar }
       .windowToolbarFullScreenVisibility(.onHover)
+      .navigationTitle(model.title)
       .navigationSubtitle(subtitle)
+      .focusedSceneValue(\.computer, model)
+      .focusedSceneValue(\.asking, $asking)
+      .focusedSceneValue(\.screen, screen)
+      .sheet(isPresented: isSet($screen.textToType)) {
+        TypeTextSheet(screen: screen, text: screen.textToType ?? "")
+      }
+      .sheet(isPresented: Binding(get: { model.consent != nil }, set: { _ in })) {
+        ConsentSheet(model: model) {
+          model.cancelConsent()
+          dismiss()
+        }
+      }
+      .fileExporter(
+        isPresented: isSet($screen.pictureToSave), document: screen.pictureToSave,
+        contentType: .png, defaultFilename: "\(model.title) screenshot"
+      ) { result in
+        if case .failure(let error) = result { model.problem = error.localizedDescription }
+      }
       .powerConfirmation(model, asking: $asking)
       .problemAlert(model)
       .onAppear { model.openScreen() }
@@ -38,38 +58,36 @@ struct ScreenWindow: View {
       .onChange(of: model.phase) {
         if model.phase == .connected, screen.phase == .idle { model.openScreen() }
       }
-      .onDisappear { screen.stop() }
+      .onDisappear { model.closeScreen() }
+  }
+
+  private func isSet<T>(_ value: Binding<T?>) -> Binding<Bool> {
+    Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
   }
 
   private var subtitle: String {
-    screen.phase == .idle ? "Not connected" : model.host
+    if screen.phase == .idle { return "Not connected" }
+    return model.computer.isDemo ? "A pretend computer" : model.host
   }
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-    ToolbarItem {
-      EncryptionLabel(isEncrypted: model.security.isEncrypted)
-        .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+    if !model.computer.isDemo {
+      ToolbarItem {
+        EncryptionLabel(isEncrypted: model.security.isEncrypted)
+          .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+      }
     }
     ToolbarItemGroup {
-      Toggle("View Only", systemImage: "eye", isOn: $screen.isViewOnly)
+      ViewOnlyToggle(screen: screen)
         .help("Watch without sending the keyboard or the mouse")
-      Button("Ctrl-Alt-Del", systemImage: "keyboard.badge.ellipsis") {
-        screen.press(Key.control, Key.alt, Key.delete)
-      }
-      .help("Send Ctrl-Alt-Del. Many systems restart when they get this.")
-      .disabled(!screen.acceptsInput)
       Menu("Keys", systemImage: "keyboard") {
-        Button("Esc") { screen.press(Key.escape) }
-        Button("Enter") { screen.press(Key.enter) }
-        Button("Delete") { screen.press(Key.delete) }
-        Button("Insert") { screen.press(Key.insert) }
-        Divider()
-        ForEach(1...12, id: \.self) { number in
-          Button("F\(number)") { screen.press(Key.function(number)) }
-        }
+        KeyItems(screen: screen)
       }
-      .help("Send a key that a Mac keyboard lacks or uses itself")
+      .help("Send a key that a Mac keyboard lacks or uses itself, or type text")
       .disabled(!screen.acceptsInput)
+      Button("Save Screenshot", systemImage: "camera") { screen.savePicture() }
+        .help("Save a picture of the remote screen")
+        .disabled(screen.image == nil)
       PowerMenu(model: model, asking: $asking)
     }
   }
@@ -96,7 +114,13 @@ struct ScreenWindow: View {
     switch screen.phase {
     case .live: EmptyView()
     case .idle:
-      message("Not connected", "Connect in the main window first.")
+      if model.phase != .connected {
+        message("Not connected", "Connect in the main window first.")
+      } else if model.consent == nil {
+        message("The remote screen is closed", nil) {
+          Button("Open") { model.openScreen() }
+        }
+      }
     case .connecting:
       message("Connecting…", nil, isBusy: true)
     case .reconnecting(let reason, let attempt):

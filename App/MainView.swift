@@ -2,18 +2,116 @@ import AMTKit
 import SwiftUI
 
 struct MainView: View {
-  @Bindable var model: AppModel
+  static let window = "main"
+
+  @Bindable var library: Library
+
+  var body: some View {
+    NavigationSplitView {
+      List(library.computers, selection: $library.selection) { model in
+        ComputerRow(model: model).contextMenu { RowItems(library: library, model: model) }
+      }
+      .onDeleteCommand { library.removing = library[library.selection] }
+      .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
+      .toolbar {
+        Button("New Computer", systemImage: "plus") { library.add() }
+          .help("Add a computer")
+      }
+    } detail: {
+      if let model = library[library.selection] {
+        ComputerView(library: library, model: model).id(model.id)
+      } else {
+        ContentUnavailableView("Choose a computer", systemImage: "desktopcomputer")
+      }
+    }
+    .frame(minWidth: 640, minHeight: 440)
+    .alert(
+      "Remove “\(library.removing?.title ?? "")”?",
+      isPresented: Binding(
+        get: { library.removing != nil }, set: { if !$0 { library.removing = nil } }),
+      presenting: library.removing
+    ) { model in
+      Button("Remove", role: .destructive) { library.remove(model) }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in
+      Text("This Mac forgets its address, password and certificate. The computer isn't changed.")
+    }
+  }
+}
+
+private struct ComputerRow: View {
+  let model: ComputerModel
+
+  var body: some View {
+    Label {
+      VStack(alignment: .leading) {
+        Text(model.title).lineLimit(1)
+        if let state = model.stateText {
+          Text(state).font(.callout).foregroundStyle(.secondary)
+        }
+      }
+    } icon: {
+      Image(systemName: "desktopcomputer")
+    }
+  }
+}
+
+private struct RowItems: View {
+  let library: Library
+  let model: ComputerModel
+  @Environment(\.openWindow) private var openWindow
+
+  var body: some View {
+    if model.phase == .connected {
+      Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
+        .disabled(!model.status.screenReady)
+      Button("Disconnect") { model.disconnect() }
+    } else {
+      Button("Connect") {
+        library.selection = model.id
+        model.connect()
+      }
+      .disabled(!model.canConnect)
+    }
+    Divider()
+    Button("Remove…") { library.removing = model }
+  }
+}
+
+extension ComputerModel {
+  /// Nil when there is nothing to say
+  var stateText: String? {
+    switch phase {
+    case .signedOut: nil
+    case .connecting: "Connecting…"
+    case .connected: isStale ? "Not answering" : "Power: \(status.power.text)"
+    }
+  }
+}
+
+/// The chosen computer: signing in, or its status
+struct ComputerView: View {
+  let library: Library
+  let model: ComputerModel
+  @State private var asking: PowerAction?
+
+  private var showDemo: (() -> Void)? {
+    library.hasSavedComputers ? nil : { library.showDemo() }
+  }
 
   var body: some View {
     Group {
       if model.phase == .connected {
         StatusView(model: model)
+          .toolbar { PowerMenu(model: model, asking: $asking) }
       } else {
-        SignInView(model: model)
+        SignInView(model: model, showDemo: showDemo)
       }
     }
-    .frame(width: 460)
-    .fixedSize()
+    .navigationTitle(model.title)
+    .powerConfirmation(model, asking: $asking)
+    .focusedSceneValue(\.computer, model)
+    .focusedSceneValue(\.asking, $asking)
   }
 }
 
@@ -61,32 +159,27 @@ struct WarningLabel: View {
 }
 
 struct SignInView: View {
-  @Bindable var model: AppModel
+  @Bindable var model: ComputerModel
+  /// Offered until there is a computer
+  var showDemo: (() -> Void)?
 
   private var isConnecting: Bool { model.phase == .connecting }
 
   var body: some View {
     Form {
-      Section {
-        TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
-        TextField("User name", text: $model.username)
-          .textContentType(.username)
-        SecureField("Password", text: $model.password)
-          .textContentType(.password)
-          .onSubmit(model.connect)
-        Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
-      } footer: {
-        Text("The connection is encrypted if the computer can. If it can't, you're asked first.")
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .leading)
+      if model.computer.isDemo {
+        Text("The demo is a pretend computer inside this app. It doesn't use the network.")
+      } else {
+        fields
       }
-      .disabled(isConnecting)
 
       if let problem = model.problem {
         WarningLabel(problem, systemImage: "exclamationmark.triangle.fill", color: .red)
       }
       HStack {
+        if let showDemo, !model.computer.isDemo {
+          Button("Try the Demo", action: showDemo).disabled(isConnecting)
+        }
         Spacer()
         if isConnecting {
           ProgressView().controlSize(.small)
@@ -94,8 +187,7 @@ struct SignInView: View {
         }
         Button("Connect", action: model.connect)
           .keyboardShortcut(.defaultAction)
-          .disabled(
-            isConnecting || model.host.isEmpty || model.username.isEmpty || model.password.isEmpty)
+          .disabled(!model.canConnect)
       }
     }
     .formStyle(.grouped)
@@ -113,9 +205,28 @@ struct SignInView: View {
       Text(question.explanation)
     }
   }
+
+  private var fields: some View {
+    Section {
+      TextField("Name", text: $model.name, prompt: Text("Optional"))
+      TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
+      TextField("User name", text: $model.username)
+        .textContentType(.username)
+      SecureField("Password", text: $model.password)
+        .textContentType(.password)
+        .onSubmit(model.connect)
+      Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
+    } footer: {
+      Text("The connection is encrypted if the computer can. If it can't, you're asked first.")
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .disabled(isConnecting)
+  }
 }
 
-extension AppModel.Question {
+extension ComputerModel.Question {
   var title: String {
     switch self {
     case .newCertificate: "Trust this computer?"
@@ -161,9 +272,8 @@ extension AppModel.Question {
 }
 
 struct StatusView: View {
-  @Bindable var model: AppModel
+  @Bindable var model: ComputerModel
   @Environment(\.openWindow) private var openWindow
-  @State private var asking: PowerAction?
   @State private var asksToEnable = false
 
   private var status: AMTStatus { model.status }
@@ -175,17 +285,29 @@ struct StatusView: View {
           HStack {
             Circle().fill(status.power == .on ? .green : .secondary).frame(width: 8)
             Text(status.power.text)
-            PowerMenu(model: model, asking: $asking).fixedSize()
           }
         }
-        LabeledContent("Address", value: model.host)
-        LabeledContent("Connection") {
-          EncryptionLabel(isEncrypted: model.security.isEncrypted)
+        if !model.computer.isDemo {
+          LabeledContent("Address", value: model.host)
+          LabeledContent("Connection") {
+            EncryptionLabel(isEncrypted: model.security.isEncrypted)
+          }
         }
         if model.isStale {
           WarningLabel(
             "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark",
             color: .orange)
+        }
+        HStack {
+          Button("Disconnect", action: model.disconnect)
+          Spacer()
+          if model.isWorking { ProgressView().controlSize(.small) }
+          if status.screenReady {
+            Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
+              .keyboardShortcut(.defaultAction)
+          } else {
+            Button("Turn On Remote Screen…") { asksToEnable = true }.disabled(model.isWorking)
+          }
         }
       }
       Section("Intel AMT") {
@@ -201,17 +323,6 @@ struct StatusView: View {
         LabeledContent("Serial over LAN", value: status.serialOverLAN.onOff)
         LabeledContent("Storage redirection", value: status.storageRedirection.onOff)
       }
-      HStack {
-        Button("Disconnect", action: model.disconnect)
-        Spacer()
-        if model.isWorking { ProgressView().controlSize(.small) }
-        if status.screenReady {
-          Button("Open Remote Screen") { openWindow(id: ScreenWindow.id) }
-            .keyboardShortcut(.defaultAction)
-        } else {
-          Button("Turn On Remote Screen…") { asksToEnable = true }.disabled(model.isWorking)
-        }
-      }
     }
     .formStyle(.grouped)
     .alert("Turn on the remote screen?", isPresented: $asksToEnable) {
@@ -222,21 +333,13 @@ struct StatusView: View {
         "This changes AMT's settings on the computer: the redirection port and the remote screen "
           + "(KVM) are turned on, and stay on. Anyone with the AMT password can then use them.")
     }
-    .scrollDisabled(true)
-    .powerConfirmation(model, asking: $asking)
     // The remote screen's window shows problems while it's open
     .problemAlert(model, isActive: model.screen.phase == .idle)
-    .task {
-      while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(10))
-        await model.refresh()
-      }
-    }
   }
 }
 
 extension View {
-  func problemAlert(_ model: AppModel, isActive: Bool = true) -> some View {
+  func problemAlert(_ model: ComputerModel, isActive: Bool = true) -> some View {
     alert(
       "That didn't work",
       isPresented: Binding(
