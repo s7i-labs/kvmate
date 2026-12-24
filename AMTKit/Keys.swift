@@ -1,0 +1,43 @@
+/// The keys AMT understands (X11 keysyms), and which key on a Mac keyboard is which.
+/// Keys go by position on a US keyboard, as AMT expects.
+public enum Key {
+  public static let escape: UInt32 = 0xFF1B
+  public static let enter: UInt32 = 0xFF0D
+  public static let delete: UInt32 = 0xFFFF
+  public static let insert: UInt32 = 0xFF63
+  public static let control: UInt32 = 0xFFE3
+  public static let alt: UInt32 = 0xFFE9
+  public static let capsLock: UInt32 = 0xFFE5
+
+  public static func function(_ number: Int) -> UInt32 { 0xFFBD + UInt32(number) }
+
+  /// The key for a Mac virtual key code, or nil when there's no such key on a PC
+  public static func from(macKeyCode code: UInt16, shift: Bool) -> UInt32? {
+    if let character = characters[code] {
+      let isLetter = ("a"..."z").contains(character)
+      return character.unicodeScalars.first!.value - (isLetter && shift ? 32 : 0)
+    }
+    return special[code]
+  }
+
+  private static let characters: [UInt16: Character] = [
+    0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b",
+    12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t", 18: "1", 19: "2", 20: "3", 21: "4",
+    22: "6", 23: "5", 24: "=", 25: "9", 26: "7", 27: "-", 28: "8", 29: "0", 30: "]", 31: "o",
+    32: "u", 33: "[", 34: "i", 35: "p", 37: "l", 38: "j", 39: "'", 40: "k", 41: ";", 42: "\\",
+    43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 49: " ", 50: "`",
+    // Number pad
+    65: ".", 67: "*", 69: "+", 75: "/", 78: "-", 82: "0", 83: "1", 84: "2", 85: "3", 86: "4",
+    87: "5", 88: "6", 89: "7", 91: "8", 92: "9",
+  ]
+
+  private static let special: [UInt16: UInt32] = [
+    36: enter, 76: enter, 48: 0xFF09, 51: 0xFF08, 53: escape, 117: delete, 114: insert,
+    115: 0xFF50, 119: 0xFF57, 116: 0xFF55, 121: 0xFF56,  // Home, End, Page Up, Page Down
+    123: 0xFF51, 126: 0xFF52, 124: 0xFF53, 125: 0xFF54,  // Left, Up, Right, Down
+    122: function(1), 120: function(2), 99: function(3), 118: function(4), 96: function(5),
+    97: function(6), 98: function(7), 100: function(8), 101: function(9), 109: function(10),
+    103: function(11), 111: function(12),
+    56: 0xFFE1, 60: 0xFFE2, 59: control, 62: 0xFFE4, 58: alt, 61: 0xFFEA, 57: capsLock,
+  ]
+}

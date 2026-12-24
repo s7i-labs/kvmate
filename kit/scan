@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Looks for secrets and personal details in what is about to be committed. The pre-commit hook runs it.
+
+    kit/scan                   the lines being added in staged files
+    kit/scan --all             every tracked file, whole. Before a repo becomes public
+    kit/scan notes/next.txt    these files, whole
+
+It finds keys and tokens, .p8 and other signing files, Apple issuer and key IDs, emails other than support_email in app.toml,
+phone numbers other than 555-01xx and toll-free ones, and the words in ~/.config/app-kit/private-words (one a line, never in a repo).
+It says what kind of thing is where, and never prints it.
+
+If a line is fine as it is, end it with a comment that says why:    // scan:allow the hotline's public number
+Exit: 0 nothing found, 1 something found, 2 couldn't run. Works with the Python that macOS has.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+WORDS = Path(os.environ.get("APP_KIT_WORDS", "~/.config/app-kit/private-words")).expanduser()
+FILES = re.compile(r"(?i)(\.(p8|p12|pfx|mobileprovision|provisionprofile|cer|keychain-db)$|(^|/)(\.env(\.(?!example$|sample$)[^/]*)?|\.dev\.vars|id_(rsa|ed25519|ecdsa))$|AuthKey_\w+)")
+# Written by tools, and full of hashes and other people's addresses.
+SKIP = re.compile(r"(^|/)(package-lock\.json|flake\.lock|Package\.resolved)$")
+UUID = r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
+SECRETS = [
+    ("a private key", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY")),
+    ("an access token", re.compile(r"\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,}|sk-[A-Za-z0-9_-]{24,}|xox[abprs]-[\w-]{10,}|AIza[\w-]{35}|glpat-[\w-]{20,}|npm_[A-Za-z0-9]{36})")),
+    ("a signed token", re.compile(r"\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.")),
+    ("an issuer or key ID", re.compile(r"(?i)(?:issuer|key|asc|api)[\w-]{0,12}[\"']?\s*(?:[:=]|\s)\s*[\"']?" + UUID)),
+    ("an Apple key ID", re.compile(r"(?i:\bkid|key[_-]?id)[\"']?\s*[:=]?\s*[\"']?(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10}\b")),
+]
+ASSIGNED = re.compile(r"(?i)(?:api[_-]?key|secret|token|passw(?:or)?d|passphrase)[\"']?\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']")
+EMAIL = re.compile(r"(?<![\w.+/-])[\w.+-]+@([\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,})\b")
+NOT_EMAIL = re.compile(r"(?i)(?:^|\.)example(?:\.(?:com|org|net))?$|\.(?:test|invalid|localhost|png|jpe?g|svg|webp|gif|heic|pdf|swift|js|css)$|^users\.noreply\.github\.com$")
+PHONE = re.compile(r"(?<![\w.,/#-])(?:(?:\+?1[ .-]?)?\((\d{3})\) ?(\d{3})[ .-](\d{4})|(?:\+?1[.-])?(\d{3})([.-])(\d{3})\5(\d{4})|\+1 ?(\d{3}) ?(\d{3}) ?(\d{4})|(?:tel|sms):(?://)?(?:\+?1)?[-.]?(\d{3})[-.]?(\d{3})[-.]?(\d{4}))(?![\w-]|\.\d)")
+TOLL_FREE = ("800", "833", "844", "855", "866", "877", "888")
+ABROAD = re.compile(r"(?<![\w+.])\+(?!1[ .(-]?\(?\d{3})[2-9]\d{0,2}(?:[ .-]?\d{2,4}){3,5}(?!\w)")
+
+
+def private_words():
+    try: lines = WORDS.read_text(encoding="utf-8").splitlines()
+    except OSError: return None
+    words = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+    return re.compile(r"(?i)(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")(?!\w)") if words else None
+
+
+def kinds(line, support="", words=None):
+    """What a line holds that shouldn't be committed. Never the thing itself."""
+    if "scan:allow" in line: return []
+    found = [name for name, pattern in SECRETS if pattern.search(line)]
+    for value in ASSIGNED.findall(line):
+        # A name such as "app.settings.token" or a placeholder isn't a secret: those have digits and letters mixed.
+        if re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not re.search(r"[$<{]|\.\w+\.", value): found.append("what looks like a password or key")
+    for match in EMAIL.finditer(line):
+        whole, domain = match.group(0).lower(), match.group(1)
+        if whole != support.lower() and not NOT_EMAIL.search(domain) and not whole.startswith(("noreply@", "git@")): found.append("an email address")
+    for match in PHONE.finditer(line):
+        area, middle, last = [g for g in match.groups() if g and g not in ".-"]
+        # Nobody lives behind a toll-free number, and help lines have them.
+        if not (middle == "555" and last.startswith("01")) and area not in TOLL_FREE: found.append("a phone number")
+    if ABROAD.search(line): found.append("a phone number")
+    if words and words.search(line): found.append("a word from your private list")
+    return list(dict.fromkeys(found))
+
+
+def git(*args):
+    result = subprocess.run(["git", "-c", "core.quotepath=off", *args], capture_output=True)
+    if result.returncode: print(f"error: git {args[0]}: {result.stderr.decode(errors='replace').strip()}", file=sys.stderr); sys.exit(2)
+    return result.stdout.decode("utf-8", "replace")
+
+
+def staged():
+    """(file, line number, text) for each line being added, and (file, 0, "") for each file."""
+    for name in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR").split("\0"):
+        if name: yield name, 0, ""
+    name, number, left = "", 0, 0
+    for line in git("diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-prefix", "--diff-filter=ACMR").split("\n"):
+        # Inside a hunk, an added "++ x" also looks like a file name, so count the lines that are due.
+        if left and line.startswith("+"): yield name, number, line[1:]; number += 1; left -= 1
+        elif line.startswith("+++ "): name = line[4:].rstrip("\t").strip('"')
+        elif line.startswith("@@"):
+            start = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line); number, left = int(start.group(1)), int(start.group(2) or 1)
+
+
+def whole(names):
+    for name in names:
+        yield name, 0, ""
+        try: text = Path(name).read_bytes()
+        except OSError as problem: print(f"error: {name}: {problem.strerror}", file=sys.stderr); sys.exit(2)
+        if b"\0" in text[:8000]: continue
+        for number, line in enumerate(text.decode("utf-8", "replace").split("\n"), 1): yield name, number, line
+
+
+def main():
+    names = sys.argv[1:]
+    if names and names[0].startswith("-") and names != ["--all"]: print(__doc__); return 0 if names[0] in ("-h", "--help") else 2
+    here = Path(__file__).resolve().parent.parent
+    try: support = re.search(r'(?m)^support_email\s*=\s*"([^"]+)"', (here / "app.toml").read_text()).group(1)
+    except (OSError, AttributeError): support = ""
+    words, count, files = private_words(), 0, set()
+    if names == ["--all"]: os.chdir(git("rev-parse", "--show-toplevel").strip()); lines = whole([n for n in git("ls-files", "-z").split("\0") if n and os.path.isfile(n) and not os.path.islink(n)])
+    else: lines = whole(names) if names else staged()
+    for name, number, line in lines:
+        if number == 0:
+            files.add(name)
+            if FILES.search(name): print(f"{name}: a signing or secrets file. Unstage it: git restore --staged"); count += 1
+            if words and words.search(name): print("a file's name has a word from your private list"); count += 1
+        elif not SKIP.search(name):
+            for kind in kinds(line, support, words): print(f"{name}:{number}: {kind}"); count += 1
+    if count: print("Take it out. If a line is fine, end it with a comment: scan:allow and why.")
+    print(f"scan: {len(files)} file{'s' * (len(files) != 1)}, " + (f"{count} found" if count else "nothing found") + ("" if words else f". No list of private words: put names to look for in {WORDS}"))
+    return 1 if count else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

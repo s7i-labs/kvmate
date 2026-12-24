@@ -1,0 +1,33 @@
+import Foundation
+
+public enum AMTError: Error, Equatable, LocalizedError {
+  case unreachable(String)
+  case wrongPassword
+  case invalidReply
+  /// Something on the remote screen's connection, with what it was. Never holds secrets.
+  case unreadable(String)
+  case refused(String)
+  case http(Int)
+  case methodFailed(String, code: Int)
+  case notApplied(String)
+  /// Someone else has the remote screen open, or AMT hasn't closed the last session yet
+  case busy
+  case redirectionRefused(Int)
+  case connectionLost(String)
+
+  public var errorDescription: String? {
+    switch self {
+    case .unreachable(let reason): "Can't reach AMT: \(reason)"
+    case .wrongPassword: "AMT didn't accept the username or password."
+    case .invalidReply: "AMT sent a reply that this app doesn't understand."
+    case .unreadable(let what): "AMT sent something that this app doesn't understand: \(what)."
+    case .refused(let reason): "AMT refused the request: \(reason)"
+    case .http(let status): "AMT answered with HTTP error \(status)."
+    case .methodFailed(let method, let code): "AMT refused \(method) (code \(code))."
+    case .notApplied(let what): "AMT accepted the change, but \(what)."
+    case .busy: "AMT is busy with another remote session."
+    case .redirectionRefused(let code): "AMT refused the remote screen (code \(code))."
+    case .connectionLost(let reason): "The connection was lost: \(reason)"
+    }
+  }
+}

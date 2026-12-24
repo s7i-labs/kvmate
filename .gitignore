@@ -1,0 +1,22 @@
+# Made by XcodeGen from project.yml
+*.xcodeproj/
+
+/build/
+.build/
+DerivedData/
+xcuserdata/
+.DS_Store
+__pycache__/
+
+node_modules/
+.wrangler/
+
+.direnv/
+/result
+/result-*
+
+# Signing files and keys never belong here
+.asc/config.json
+*.p8
+*.p12
+*.mobileprovision
