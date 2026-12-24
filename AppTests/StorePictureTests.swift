@@ -5,8 +5,8 @@ import SwiftUI
 import XCTest
 
 /// Photographs the app's real windows for the App Store and the website, with the owner's own server
-/// in them: `metadata/real/screen.png` is its screen, taken with the assistants' screenshot tool, and
-/// the status is what it reported on 23 December 2026. Its name stands where its address was. The
+/// in them: `metadata/real/screen.png` is its startup screen, taken from its video output, and the
+/// status is what it reported on 23 December 2026. Its name stands where its address was. The
 /// windows show up for a few seconds, so it only runs for `just store-pictures`.
 @MainActor
 final class StorePictureTests: XCTestCase {
