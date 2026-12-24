@@ -8,9 +8,6 @@ NO HARDWARE NEEDED: THE DEMO
 2. Open its remote screen, type something and press Return.
 3. Try the Keys and Power menus. Restart into BIOS setup shows a pretend setup page.
 
-WITH REAL HARDWARE
-FILL IN: a link to a video of the app with a real computer.
-
 PERMISSIONS
 • Local Network: macOS asks when someone first connects to a computer on their network.
 • Outgoing connections: to reach the computer at the address the person types.
