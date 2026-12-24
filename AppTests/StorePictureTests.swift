@@ -67,13 +67,14 @@ final class StorePictureTests: XCTestCase {
         management: 1, secureManagement: amt.httpPort, screen: 1, secureScreen: amt.redirectionPort)
     )
     let model = library.computers[0]
-    model.name = "Homelab"
-    model.host = "127.0.0.1"
-    model.password = FakeAMT.password
-    model.connect()
-    try await wait { model.question != nil }
-    model.accept(try XCTUnwrap(model.question))
-    try await wait { model.phase == .connected && model.status.power == .on }
+    try await connect(model, "Homelab", isOn: true, amt)
+    // The owner has one. The others are examples, to show what a list of several looks like.
+    for (name, isOn) in [("Media Server", true), ("Office PC", false), ("Workshop", true)] {
+      library.add()
+      try await connect(try XCTUnwrap(library.computers.last), name, isOn: isOn, amt)
+    }
+    amt.powerChanged(isOn: true)
+    library.selection = model.id
 
     for (look, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
       model.host = "127.0.0.1"
@@ -105,6 +106,20 @@ final class StorePictureTests: XCTestCase {
       try page("Check the power, turn it on, or restart it", status, "2-status")
       try page("Let an AI assistant look, only if you want", switches, "3-assistants")
     }
+  }
+
+  private func connect(_ model: ComputerModel, _ name: String, isOn: Bool, _ amt: FakeAMT)
+    async throws
+  {
+    amt.powerChanged(isOn: isOn)
+    model.name = name
+    model.host = "127.0.0.1"
+    model.password = FakeAMT.password
+    model.connect()
+    try await wait { model.question != nil || model.phase == .connected }
+    if let question = model.question { model.accept(question) }
+    try await wait { model.phase == .connected && (model.status.power == .on) == isOn }
+    model.host = name.lowercased().replacingOccurrences(of: " ", with: "-")
   }
 
   private func realScreen() throws -> Framebuffer {
@@ -169,14 +184,15 @@ final class StorePictureTests: XCTestCase {
   /// 2880 × 1800, one of the sizes Apple takes for Macs
   private func page(_ caption: String, _ window: CGImage, _ name: String) throws {
     let view = VStack(spacing: 44) {
-      Text(caption).font(.system(size: 46, weight: .semibold)).foregroundStyle(.white)
+      Text(caption).font(.system(size: 46, weight: .semibold))
+        .foregroundStyle(Color(red: 0x1D / 255, green: 0x1D / 255, blue: 0x1F / 255))
       Image(decorative: window, scale: 2)
         .resizable().scaledToFit()
         .frame(maxWidth: min(1100, CGFloat(window.width) * 0.75), maxHeight: 700)
-        .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
+        .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
     }
     .frame(width: 1440, height: 900)
-    .background(Color(red: 0x16 / 255, green: 0x32 / 255, blue: 0x4F / 255))
+    .background(Color(red: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF7 / 255))
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2
     let image = try XCTUnwrap(renderer.cgImage)
