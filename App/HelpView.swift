@@ -117,6 +117,12 @@ struct HelpView: View {
         + "that acts as one. If the display is only asleep, press a key."
     ),
     (
+      "Large screens",
+      "Some versions of AMT can't send a 4K screen in full color. KVMate then asks for fewer "
+        + "colors, so pictures look rougher. For full color, choose a lower resolution on that "
+        + "computer."
+    ),
+    (
       "If it can't connect",
       "Check that System Settings, Privacy & Security, Local Network allows this app. AMT "
         + "answers even when the computer is off, as long as it has power and a network cable. If "

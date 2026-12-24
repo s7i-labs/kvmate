@@ -9,9 +9,6 @@ final class FakeScreen: @unchecked Sendable {
     case consoleSettings, consoleStart, console
   }
 
-  private static let width = 1280
-  private static let height = 720
-
   private let connection: NWConnection
   private let amt: FakeAMT
   private var stage = Stage.start
@@ -19,6 +16,10 @@ final class FakeScreen: @unchecked Sendable {
   private var nonce = "screen-nonce"
   private var square = (x: 0, y: 0)
   private var isConsole = false
+  private var size = (width: 0, height: 0)
+  private var bytesPerPixel = 2
+  /// A new size, so everything counts as changed, whatever the viewer asks for
+  private var isNew = true
 
   init(connection: NWConnection, amt: FakeAMT) {
     self.connection = connection
@@ -81,8 +82,9 @@ final class FakeScreen: @unchecked Sendable {
       stage = .share
       return 1
     case .share:
+      size = amt.withState { $0.screenSize }
       send(
-        be16(Self.width) + be16(Self.height) + [16, 16, 0, 1, 0, 31, 0, 63, 0, 31, 11, 5, 0]
+        be16(size.width) + be16(size.height) + [16, 16, 0, 1, 0, 31, 0, 63, 0, 31, 11, 5, 0]
           + [0, 0, 0] + [0, 0, 0, 4] + Array("fake".utf8))
       send([3, 0, 0, 0, 0, 0, 0, 16] + Array("\0KvmDataChannel\0".utf8))
       stage = .running
@@ -129,28 +131,43 @@ final class FakeScreen: @unchecked Sendable {
   }
 
   private func message() -> Int? {
-    let size: Int
+    let length: Int
     switch buffer.first {
+    case 0: length = 20
     case 2:
       guard buffer.count >= 4 else { return nil }
-      size = 4 + 4 * Int(buffer[3])
-    case 3: size = 10
-    case 4: size = 8
-    case 5: size = 6
+      length = 4 + 4 * Int(buffer[3])
+    case 3: length = 10
+    case 4: length = 8
+    case 5: length = 6
     case 6:
       guard buffer.count >= 8 else { return nil }
-      size = 8 + Int(buffer[7])
+      length = 8 + Int(buffer[7])
     default:
       close()
       return nil
     }
-    guard buffer.count >= size else { return nil }
-    let message = Array(buffer[..<size])
+    guard buffer.count >= length else { return nil }
+    let message = Array(buffer[..<length])
     switch message[0] {
+    case 0: bytesPerPixel = Int(message[4]) / 8
     case 3:
-      if message[1] == 0 { return draw(bars(), size) }
+      let (limit, new) = amt.withState { ($0.pictureLimit, $0.screenSize) }
+      if new != size {
+        size = new
+        isNew = true
+        send([0, 0, 0, 1, 0, 0, 0, 0] + be16(new.width) + be16(new.height) + [255, 255, 255, 33])
+        return length
+      }
+      if size.width * size.height * bytesPerPixel > limit { return fail() }
+      if message[1] == 0 || isNew {
+        isNew = false
+        amt.withState { $0.pictures.append(bytesPerPixel) }
+        draw(bars())
+        return length
+      }
       // A server only answers when something has changed. This one always has news.
-      amt.queue.asyncAfter(deadline: .now() + 0.05) { _ = self.draw(self.pointerSquare(), 0) }
+      amt.queue.asyncAfter(deadline: .now() + 0.05) { self.draw(self.pointerSquare()) }
     case 4, 5:
       amt.withState { $0.input.append(message) }
       if message[0] == 5 {
@@ -158,33 +175,35 @@ final class FakeScreen: @unchecked Sendable {
       }
     default: break
     }
-    return size
+    return length
   }
 
-  private func draw(_ tiles: [[UInt8]], _ size: Int) -> Int {
+  private func draw(_ tiles: [[UInt8]]) {
     send([0, 0] + be16(tiles.count) + tiles.joined())
-    return size
   }
 
   private func bars() -> [[UInt8]] {
     let colors = [0xFFFF, 0xFFE0, 0x07FF, 0x07E0, 0xF81F, 0xF800, 0x001F, 0x0000]
-    return stride(from: 0, to: Self.height, by: 64).flatMap { y in
-      stride(from: 0, to: Self.width, by: 64).map { x in
-        solid(x, y, min(64, Self.height - y), color: colors[x * 8 / Self.width])
+    return stride(from: 0, to: size.height, by: 64).flatMap { y in
+      stride(from: 0, to: size.width, by: 64).map { x in
+        solid(x, y, min(64, size.height - y), color: colors[x * 8 / size.width])
       }
     }
   }
 
   private func pointerSquare() -> [[UInt8]] {
-    let x = min(square.x, Self.width - 64)
-    let y = min(square.y, Self.height - 64)
+    let x = min(square.x, size.width - 64)
+    let y = min(square.y, size.height - 64)
     return [solid(x, y, 64, color: 0x8410)]
   }
 
   private func solid(_ x: Int, _ y: Int, _ height: Int, color: Int) -> [UInt8] {
-    let data = [1, UInt8(color & 255), UInt8(color >> 8)]
-    return be16(x) + be16(y) + be16(64) + be16(height) + [0, 0, 0, 16, 0, 0, 0, 8]
-      + [0, 3, 0, 252, 255] + data
+    let small = (color >> 13) << 5 | (color >> 8 & 7) << 2 | (color >> 3 & 3)
+    let data =
+      [1] + (bytesPerPixel == 2 ? [UInt8(color & 255), UInt8(color >> 8)] : [UInt8(small)])
+    let count = UInt8(data.count)
+    return be16(x) + be16(y) + be16(64) + be16(height) + [0, 0, 0, 16, 0, 0, 0, count + 5]
+      + [0, count, 0, ~count, 255] + data
   }
 
   private func isSignedIn(_ data: [UInt8]) -> Bool {

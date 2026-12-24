@@ -65,6 +65,20 @@ final class AMTClientTests: XCTestCase {
     XCTAssertEqual(power, .on)
   }
 
+  /// AMT closes the connection as it asks for a new sign-in
+  func testAChangeIsSentOnceWhenTheNonceExpires() async throws {
+    let client = try client()
+    _ = try await client.power()
+    for _ in 0..<20 {
+      amt.withState {
+        $0.staleNonces = 1
+        $0.calls = []
+      }
+      try await client.perform(.forceRestart)
+      XCTAssertEqual(calls, ["RequestPowerStateChange CIM_PowerManagementService", "power 10"])
+    }
+  }
+
   func testUnreachable() async throws {
     let client = try client()
     amt.stop()

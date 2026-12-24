@@ -32,11 +32,13 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     host: String, port: Int? = nil, credentials: Credentials,
     security: ConnectionSecurity = .plain,
     controlsCompression: Bool = false,
+    pictureLimit: Int = PictureLimit.small,
     onEvent: @escaping @Sendable (Event) -> Void
   ) {
     link = RedirectionLink(
       .screen, host: host, port: port, credentials: credentials, security: security)
-    session = ScreenSession(controlsCompression: controlsCompression)
+    session = ScreenSession(
+      controlsCompression: controlsCompression, pictureLimit: pictureLimit)
     self.onEvent = onEvent
   }
 
@@ -44,8 +46,14 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     queue.async { [self] in
       link.onData = { [weak self] in try self?.handle($0) }
       link.onClose = { [weak self] in
-        self?.ended()
-        self?.onEvent(.closed($0))
+        guard let self else { return }
+        let wasReady = isReady
+        ended()
+        if wasReady, case .connectionLost = $0, let reason = session.tooLarge {
+          onEvent(.closed(reason))
+        } else {
+          onEvent(.closed($0))
+        }
       }
       link.start()
     }

@@ -8,13 +8,16 @@ final class ScreenConnectionTests: XCTestCase {
   override func setUpWithError() throws { amt = try FakeAMT() }
   override func tearDown() { amt.stop() }
 
-  private func connect(password: String = FakeAMT.password) -> (
+  private func connect(
+    password: String = FakeAMT.password, pictureLimit: Int = PictureLimit.small
+  ) -> (
     ScreenConnection, AsyncStream<ScreenConnection.Event>.Iterator
   ) {
     let (events, continuation) = AsyncStream.makeStream(of: ScreenConnection.Event.self)
     let connection = ScreenConnection(
       host: "127.0.0.1", port: amt.redirectionPort,
-      credentials: Credentials(username: FakeAMT.username, password: password)
+      credentials: Credentials(username: FakeAMT.username, password: password),
+      pictureLimit: pictureLimit
     ) { continuation.yield($0) }
     connection.start()
     return (connection, events.makeAsyncIterator())
@@ -41,6 +44,62 @@ final class ScreenConnectionTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(20))
     }
     XCTAssertEqual(amt.withState { $0.input }, expected)
+    connection.stop()
+  }
+
+  /// The first picture of this size
+  private func picture(
+    _ width: Int, _ events: inout AsyncStream<ScreenConnection.Event>.Iterator
+  ) async -> Framebuffer? {
+    var isNew = false
+    while let event = await events.next() {
+      // The first one of a new size comes before anything is drawn
+      if case .frame(let frame) = event, frame.width == width {
+        if frame[0, 0] == 0xFFFF_FFFF { return frame }
+        XCTAssertFalse(isNew, "Drawn twice, and still black")
+        isNew = true
+      }
+    }
+    return nil
+  }
+
+  func testFourKOnEveryVersion() async {
+    for (limit, bytes) in [(PictureLimit.small, 1), (PictureLimit.large, 2)] {
+      amt.withState {
+        $0.screenSize = (3840, 2160)
+        $0.pictureLimit = limit
+        $0.pictures = []
+      }
+      var (connection, events) = connect(pictureLimit: limit)
+      let frame = await picture(3840, &events)
+      XCTAssertEqual(frame?.height, 2160)
+      XCTAssertEqual(frame?[1000, 2159], 0xFF00_FFFF, "The same color either way")
+      XCTAssertEqual(frame?[3839, 2159], 0xFF00_0000)
+      XCTAssertEqual(amt.withState { $0.pictures }, [bytes])
+      connection.stop()
+    }
+  }
+
+  func testGrowsToFourKAndBack() async {
+    amt.withState { $0.pictureLimit = PictureLimit.small }
+    var (connection, events) = connect()
+    for (width, height) in [(1280, 720), (3840, 2160), (1920, 1080)] {
+      amt.withState { $0.screenSize = (width, height) }
+      let frame = await picture(width, &events)
+      XCTAssertEqual(frame?.height, height)
+    }
+    XCTAssertEqual(amt.withState { $0.pictures }, [2, 1, 2])
+    connection.stop()
+  }
+
+  func testSaysWhenAScreenIsTooLarge() async {
+    amt.withState {
+      $0.screenSize = (5120, 2880)
+      $0.pictureLimit = PictureLimit.small
+    }
+    var (connection, events) = connect()
+    let error = await closing(&events)
+    XCTAssertEqual(error, .screenTooLarge(width: 5120, height: 2880))
     connection.stop()
   }
 

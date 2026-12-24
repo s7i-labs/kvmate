@@ -461,11 +461,13 @@ final class ComputerModel: Identifiable {
     let demo = client as? DemoComputer
     let (host, security, ports) = (host, security, ports)
     let controlsCompression = (status.majorVersion ?? 0) >= 16
+    let pictureLimit = PictureLimit.of(version: status.version)
     screen.start(hasSeveralDisplays: (status.activeDisplays ?? 0) > 1) { onEvent in
       if let demo { return DemoScreen(computer: demo, onEvent: onEvent) }
       return ScreenConnection(
         host: host, port: security.isEncrypted ? ports.secureScreen : ports.screen,
         credentials: credentials, security: security, controlsCompression: controlsCompression,
+        pictureLimit: pictureLimit,
         onEvent: onEvent)
     }
   }

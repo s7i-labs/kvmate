@@ -1,6 +1,6 @@
 import Foundation
 
-/// The remote screen protocol: RFB 3.8 as AMT speaks it, with 16-bit colour. No networking.
+/// The remote screen protocol: RFB 3.8 as AMT speaks it. No networking.
 ///
 /// Ported from amt-desktop-0.0.2.js in MeshCentral (see NOTICE).
 struct ScreenSession {
@@ -35,6 +35,10 @@ struct ScreenSession {
   /// The first tile that couldn't be read, if there was one
   private(set) var damage: String?
   private let controlsCompression: Bool
+  private let pictureLimit: Int
+  private var format = PixelFormat.full
+  /// Something was drawn since the screen got its size
+  private var hasPicture = false
   /// How the tiles came, to see whether compression helps
   private(set) var counts = Counts()
   private var state = State.version
@@ -45,7 +49,19 @@ struct ScreenSession {
   private let inflater = Inflater()
 
   /// - Parameter controlsCompression: AMT 16 and later can be asked to compress tiles
-  init(controlsCompression: Bool = false) { self.controlsCompression = controlsCompression }
+  /// - Parameter pictureLimit: the bytes that AMT can hold, which decides the colours
+  init(controlsCompression: Bool = false, pictureLimit: Int = PictureLimit.small) {
+    self.controlsCompression = controlsCompression
+    self.pictureLimit = pictureLimit
+  }
+
+  /// Why AMT may have closed the session: it does so without a word. Nil once it has sent some of
+  /// the picture, since then it can.
+  var tooLarge: AMTError? {
+    let (width, height) = (framebuffer.width, framebuffer.height)
+    guard !hasPicture, width * height * format.bytes > pictureLimit else { return nil }
+    return .screenTooLarge(width: width, height: height)
+  }
 
   mutating func receive(_ bytes: [UInt8]) throws -> Output {
     buffer += bytes
@@ -94,7 +110,7 @@ struct ScreenSession {
       output.send += [2, 0, 0, 4]
       for encoding in [16, 0, 1092, Self.desktopSize] { output.send.append(u32: encoding) }
       if controlsCompression { output.send += Self.compressionOn }
-      output.send += refresh(everything: true)
+      output.send += chooseFormat() + refresh(everything: true)
       output.ready = true
       state = .message
     case .message:
@@ -111,7 +127,7 @@ struct ScreenSession {
     case 0:  // FramebufferUpdate
       try reader.skip(1)
       finishTile(left: try reader.u16(), &output)
-    case 1:  // SetColourMapEntries, unused with 16-bit colour
+    case 1:  // SetColourMapEntries, unused with these colours
       try reader.skip(3)
       try reader.skip(6 * (try reader.u16()))
     case 2:  // Bell
@@ -131,6 +147,8 @@ struct ScreenSession {
       return
     }
     output.updated = true
+    // AMT only answers requests, so nothing in the old format is still on its way
+    if resized { output.send += chooseFormat() }
     output.send += refresh(everything: resized)
     resized = false
     state = .message
@@ -153,6 +171,17 @@ struct ScreenSession {
     }
     framebuffer = Framebuffer(width: width, height: height)
     resized = true
+    hasPicture = false
+  }
+
+  /// The best colours that AMT can hold at this size, and the message if they are new
+  private mutating func chooseFormat() -> [UInt8] {
+    let best =
+      framebuffer.width * framebuffer.height * PixelFormat.full.bytes <= pictureLimit
+      ? PixelFormat.full : .reduced
+    guard best != format else { return [] }
+    format = best
+    return best.message
   }
 
   // MARK: Tiles
@@ -172,8 +201,8 @@ struct ScreenSession {
     var pixels: [UInt32]
     switch encoding {
     case 0:
-      try reader.require(width * height * 2)
-      pixels = try Self.raw(&reader, count: width * height)
+      try reader.require(width * height * format.bytes)
+      pixels = try raw(&reader, count: width * height)
     case 16:
       let length = try length(&reader)
       try reader.require(length)
@@ -190,6 +219,7 @@ struct ScreenSession {
     default:
       throw AMTError.unreadable(name)
     }
+    hasPicture = true
     framebuffer.draw(pixels, x: x, y: y, width: width, height: height)
   }
 
@@ -211,17 +241,17 @@ struct ScreenSession {
       counts.received += tile.count
       counts.inflated += data.remaining
     }
-    return try Self.runLength(&data, width: width, height: height)
+    return try runLength(&data, width: width, height: height)
   }
 
-  private static func raw(_ reader: inout ByteReader, count: Int) throws -> [UInt32] {
+  private func raw(_ reader: inout ByteReader, count: Int) throws -> [UInt32] {
     var pixels: [UInt32] = []
     pixels.reserveCapacity(count)
-    for _ in 0..<count { pixels.append(Framebuffer.color(try reader.u16le())) }
+    for _ in 0..<count { pixels.append(try format.read(&reader)) }
     return pixels
   }
 
-  private static func runLength(_ reader: inout ByteReader, width: Int, height: Int) throws
+  private func runLength(_ reader: inout ByteReader, width: Int, height: Int) throws
     -> [UInt32]
   {
     let count = width * height
@@ -263,7 +293,7 @@ struct ScreenSession {
       }
     case 128:
       while pixels.count < count {
-        let color = Framebuffer.color(try reader.u16le())
+        let color = try format.read(&reader)
         let length = min(try run(), count - pixels.count)
         pixels.append(contentsOf: repeatElement(color, count: length))
       }

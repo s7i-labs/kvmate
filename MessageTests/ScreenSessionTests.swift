@@ -68,9 +68,9 @@ final class ScreenSessionTests: XCTestCase {
   }
 
   func testColorsUseTheFullRange() {
-    XCTAssertEqual(Framebuffer.color(0xFFFF), 0xFFFF_FFFF)
-    XCTAssertEqual(Framebuffer.color(0x07E0), 0xFF00_FF00)
-    XCTAssertEqual(Framebuffer.color(0), 0xFF00_0000)
+    XCTAssertEqual(Framebuffer.color(UInt16(0xFFFF)), 0xFFFF_FFFF)
+    XCTAssertEqual(Framebuffer.color(UInt16(0x07E0)), 0xFF00_FF00)
+    XCTAssertEqual(Framebuffer.color(UInt16(0)), 0xFF00_0000)
   }
 
   func testRunLengthKinds() throws {
@@ -152,6 +152,70 @@ final class ScreenSessionTests: XCTestCase {
     XCTAssertEqual(session.framebuffer.width, 6)
     XCTAssertEqual(session.framebuffer.height, 3)
     XCTAssertEqual(output.send, [3, 0, 0, 0, 0, 0, 0, 6, 0, 3])
+  }
+
+  /// 4 × 2 pixels take 16 bytes in full colour, and 8 with fewer colours
+  func testFewerColorsWhenTheScreenIsTooLarge() throws {
+    let fewer: [UInt8] = [0, 0, 0, 0, 8, 8, 0, 1, 0, 7, 0, 7, 0, 3, 5, 2, 0, 0, 0, 0]
+    var session = ScreenSession(pictureLimit: 15)
+    let sent = try session.receive(greeting + serverInit(4, 2)).send
+    XCTAssertEqual(Array(sent.suffix(30)), fewer + [3, 0, 0, 0, 0, 0, 0, 4, 0, 2])
+    XCTAssertNil(session.tooLarge)
+
+    let (red, blue): (UInt8, UInt8) = (0b111_000_00, 0b000_000_11)
+    let mixed = [r, b, b, b, b, b, b, r]
+    let runs: [UInt8] = [128, red, 0, blue, 5, red, 0]
+    for data in [
+      [0, red] + Array(repeating: blue, count: 6) + [red], [2, red, blue, 0b0111_1110], runs,
+      [130, red, blue, 0, 129, 5, 0],
+    ] {
+      _ = try session.receive(tile(data))
+      XCTAssertEqual(session.framebuffer.pixels, mixed)
+    }
+    _ = try session.receive(update(2, 1, encoding: [0, 0, 0, 0], [blue, red]))
+    XCTAssertEqual(session.framebuffer.pixels, [b, r] + mixed.dropFirst(2))
+    XCTAssertNil(session.damage)
+  }
+
+  func testColorsFollowTheSize() throws {
+    var session = ScreenSession(pictureLimit: 16)
+    _ = try session.receive(greeting + serverInit(4, 2))
+    let size: [UInt8] = [255, 255, 255, 33]
+    // Still full colour in the message that brings the new size
+    let both: [UInt8] =
+      [0, 0, 0, 2, 0, 0, 0, 0, 0, 5, 0, 2] + size + [0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0] + red
+    XCTAssertEqual(
+      try session.receive(both).send, PixelFormat.reduced.message + [3, 0, 0, 0, 0, 0, 0, 5, 0, 2])
+    XCTAssertEqual(session.framebuffer[0, 0], r)
+    XCTAssertEqual(
+      try session.receive(update(6, 2, encoding: size, [])).send, [3, 0, 0, 0, 0, 0, 0, 6, 0, 2])
+    XCTAssertEqual(
+      try session.receive(update(4, 2, encoding: size, [])).send,
+      PixelFormat.full.message + [3, 0, 0, 0, 0, 0, 0, 4, 0, 2])
+    _ = try session.receive(tile([1] + blue))
+    XCTAssertEqual(session.framebuffer.pixels, Array(repeating: b, count: 8))
+  }
+
+  func testTooLargeOnlyWithoutAPicture() throws {
+    var session = ScreenSession(pictureLimit: 7)
+    _ = try session.receive(greeting + serverInit(4, 2))
+    XCTAssertEqual(session.tooLarge, .screenTooLarge(width: 4, height: 2))
+    _ = try session.receive(tile([1, 255]))
+    XCTAssertEqual(session.framebuffer.pixels, Array(repeating: 0xFFFF_FFFF, count: 8))
+    XCTAssertNil(session.tooLarge, "AMT can, whatever its limit is said to be")
+  }
+
+  func testPictureLimits() {
+    for version in ["16.1.42.1234", "18.0.5", "19.0"] {
+      XCTAssertEqual(PictureLimit.of(version: version), PictureLimit.large, version)
+    }
+    for version in ["11.8.50", "15.0", "16.0.15", "17.0", "", nil] {
+      XCTAssertEqual(PictureLimit.of(version: version), PictureLimit.small, version ?? "none")
+    }
+    // 4K in full colour, and then only with fewer
+    XCTAssertLessThan(3840 * 2160 * 2, PictureLimit.large)
+    XCTAssertLessThan(3840 * 2160, PictureLimit.small)
+    XCTAssertLessThan(2560 * 1600 * 2, PictureLimit.small)
   }
 
   func testManyNewSizesAreRefused() throws {

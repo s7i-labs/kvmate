@@ -2,6 +2,7 @@
 • Find computers with Intel AMT on your network
 • Select and copy text from the remote screen
 • See KVMate in the menu bar, get notifications, and use Shortcuts, Spotlight and Siri
+• 4K screens, with fewer colors where the computer's version of AMT needs it
 • A checkup that says what could stop the remote screen from working
 • Start a computer once from the network or a disk
 • See its hardware, events and AMT's security log

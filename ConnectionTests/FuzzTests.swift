@@ -111,7 +111,10 @@ final class FuzzTests: XCTestCase {
       Array("RFB 004.000\n".utf8) + [1, 1, 0, 0, 0, 0, 0, 64, 0, 64]
       + [UInt8](repeating: 0, count: 16) + [0, 0, 0, 2, 0x41, 0x42]
     fuzz(1500) { random in
-      var session = ScreenSession(controlsCompression: true)
+      // 64 × 64 fits this only with fewer colours, and smaller ones may fit in full
+      var session = ScreenSession(
+        controlsCompression: true,
+        pictureLimit: Bool.random(using: &random) ? 6000 : PictureLimit.small)
       // Mostly past the start, where there is more to go wrong
       let isStartDamaged = Int.random(in: 0..<8, using: &random) == 0
       _ = try session.receive(isStartDamaged ? Self.damaged(start, &random) : start)

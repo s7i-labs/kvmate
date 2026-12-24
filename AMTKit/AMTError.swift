@@ -16,6 +16,8 @@ public enum AMTError: Error, Equatable, LocalizedError {
   case busy
   case redirectionRefused(Int)
   case connectionLost(String)
+  /// AMT closed the session before it sent a picture of this size
+  case screenTooLarge(width: Int, height: Int)
   /// The certificate isn't the expected one, or is new. Nothing was sent.
   case untrusted(CertificateFingerprint)
 
@@ -35,6 +37,9 @@ public enum AMTError: Error, Equatable, LocalizedError {
     case .busy: "AMT is busy with another remote session."
     case .redirectionRefused(let code): "AMT refused the remote screen (code \(code))."
     case .connectionLost(let reason): "The connection was lost: \(reason)"
+    case .screenTooLarge(let width, let height):
+      "The computer's screen is \(width) × \(height), which seems to be too large for its version "
+        + "of AMT. Choose a lower resolution on that computer, such as 1920 × 1080."
     case .untrusted: "The computer's certificate isn't the one you trusted."
     }
   }

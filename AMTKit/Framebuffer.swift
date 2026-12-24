@@ -59,6 +59,15 @@ public struct Framebuffer: Sendable, Equatable {
     }
   }
 
+  /// RGB332, spread over the full range
+  static func color(_ value: UInt8) -> UInt32 {
+    let red = UInt32(value >> 5)
+    let green = UInt32(value >> 2) & 7
+    let blue = UInt32(value) & 3
+    return 0xFF00_0000 | (red << 5 | red << 2 | red >> 1) << 16
+      | (green << 5 | green << 2 | green >> 1) << 8 | blue * 85
+  }
+
   /// RGB565, spread over the full range so that white is white
   static func color(_ value: UInt16) -> UInt32 {
     let red = UInt32(value >> 11)

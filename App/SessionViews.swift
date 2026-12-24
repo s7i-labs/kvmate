@@ -16,7 +16,9 @@ enum SessionPurpose { case screen, console }
 extension AMTError {
   var isWorthRetrying: Bool {
     switch self {
-    case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable, .untrusted: false
+    case .wrongPassword, .redirectionRefused, .invalidReply, .unreadable, .untrusted,
+      .screenTooLarge:
+      false
     default: true
     }
   }

@@ -41,13 +41,22 @@ final class FakeHTTP: @unchecked Sendable {
       return reply(
         "401 Unauthorized", "",
         "WWW-Authenticate: Digest realm=\"\(FakeAMT.realm)\", nonce=\"\(nonce)\","
-          + "stale=\"false\",qop=\"auth\"\r\n")
+          + "stale=\"false\",qop=\"auth\"\r\nConnection: close\r\n", closes: true)
     }
+    // With AMT's own prefixes and header, which other viewers look for
+    let uri = message.firstMatch(of: /ResourceURI>([^<]+)</)?.1 ?? ""
+    let action = message.firstMatch(of: /Action>([^<]+)</)?.1 ?? ""
+    let id = message.firstMatch(of: /MessageID>([^<]+)</)?.1 ?? "0"
     let envelope = { (body: String) in
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
-        + "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\" "
-        + "xmlns:n=\"http://schemas.xmlsoap.org/ws/2004/09/enumeration\">"
-        + "<s:Header/><s:Body>\(body)</s:Body></s:Envelope>"
+        + "<a:Envelope xmlns:a=\"http://www.w3.org/2003/05/soap-envelope\" "
+        + "xmlns:b=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" "
+        + "xmlns:c=\"http://schemas.dmtf.org/wbem/wsman/1/wsman.xsd\" "
+        + "xmlns:n=\"http://schemas.xmlsoap.org/ws/2004/09/enumeration\" "
+        + "xmlns:g=\"\(uri)\"><a:Header>"
+        + "<b:To>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</b:To>"
+        + "<b:RelatesTo>\(id)</b:RelatesTo><b:Action>\(action)Response</b:Action>"
+        + "<c:ResourceURI>\(uri)</c:ResourceURI></a:Header><a:Body>\(body)</a:Body></a:Envelope>"
     }
     if let body = amt.answer(message) {
       let whole = envelope(body)
@@ -56,7 +65,7 @@ final class FakeHTTP: @unchecked Sendable {
       reply(
         "400 Bad Request",
         envelope(
-          "<s:Fault><s:Code/><s:Reason><s:Text>Not possible here</s:Text></s:Reason></s:Fault>"))
+          "<a:Fault><a:Code/><a:Reason><a:Text>Not possible here</a:Text></a:Reason></a:Fault>"))
     }
   }
 
@@ -80,11 +89,16 @@ final class FakeHTTP: @unchecked Sendable {
           uri: "/wsman")
   }
 
-  private func reply(_ status: String, _ body: String, _ headers: String = "") {
+  private func reply(
+    _ status: String, _ body: String, _ headers: String = "", closes: Bool = false
+  ) {
     let text =
       "HTTP/1.1 \(status)\r\n\(headers)Content-Type: application/soap+xml\r\n"
       + "Server: Intel(R) Active Management Technology \(amt.withState { $0.version })\r\n"
       + "Content-Length: \(body.utf8.count)\r\n\r\n\(body)"
-    connection.send(content: Data(text.utf8), completion: .idempotent)
+    // As AMT does after it asks for a password. MeshCommander waits for it.
+    connection.send(
+      content: Data(text.utf8), contentContext: closes ? .finalMessage : .defaultMessage,
+      completion: .idempotent)
   }
 }

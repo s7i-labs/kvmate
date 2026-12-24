@@ -32,6 +32,12 @@ public final class FakeAMT: @unchecked Sendable {
     /// Key and pointer messages from the remote screen
     public var input: [[UInt8]] = []
     public var screenIsBusy = false
+    /// A change arrives as AMT announces it, while the screen is open
+    public var screenSize = (width: 1280, height: 720)
+    /// Closes the screen, as AMT does, when a picture takes more bytes
+    public var pictureLimit = Int.max
+    /// The bytes for each pixel of every whole picture that was sent
+    public var pictures: [Int] = []
     public var version = "16.1.25.1932"
     /// Counted down as sign-ins are asked to start over with a new nonce
     public var staleNonces = 0
@@ -188,10 +194,11 @@ public final class FakeAMT: @unchecked Sendable {
     "CIM_Chassis": [
       ("Manufacturer", "Fake Computers"), ("Model", "Fake 800 G9"), ("SerialNumber", "FAKE0001"),
     ],
+    "CIM_ComputerSystemPackage": [("PlatformGUID", "46414B45000000000000000000000001")],
     "CIM_Card": [("Manufacturer", "Fake Computers"), ("Model", "8AB8")],
     "CIM_BIOSElement": [
       ("Version", "U21 Ver. 02.17"),
-      ("ReleaseDate", "<c:Datetime xmlns:c=\"common\">2026-03-05T00:00:00Z</c:Datetime>"),
+      ("ReleaseDate", "<c:Datetime>2026-03-05T00:00:00Z</c:Datetime>"),
     ],
     "AMT_BootSettingData": [
       ("BIOSLastStatus", "2"), ("BIOSSetup", "false"), ("BootMediaIndex", "0"),
@@ -211,6 +218,7 @@ public final class FakeAMT: @unchecked Sendable {
         ("SSID", "Office"),
       ],
     ],
+    "CIM_SystemPackaging": [[("PlatformGUID", "46414B45000000000000000000000001")]],
     "CIM_Processor": [[("DeviceID", "CPU 0")]],
     "CIM_Chip": [
       [("Manufacturer", "Intel(R) Corporation"), ("Version", "Intel(R)  Core(TM) i7-12700")],
@@ -268,7 +276,7 @@ public final class FakeAMT: @unchecked Sendable {
     ],
   ]
 
-  /// The body of a reply, or nil for an error
+  /// The body of a reply, or nil for an error. The envelope says what the prefix g is.
   func answer(_ message: String) -> String? {
     guard let uri = message.firstMatch(of: /ResourceURI>([^<]+)</)?.1,
       let action = message.firstMatch(of: /Action>([^<]+)</)?.1.split(separator: "/").last
@@ -276,7 +284,7 @@ public final class FakeAMT: @unchecked Sendable {
     let name = String(uri.split(separator: "/").last ?? "")
     return withState { state in
       func xml(_ properties: [(String, String)]) -> String {
-        "<g:\(name) xmlns:g=\"\(uri)\">"
+        "<g:\(name)>"
           + properties.map { "<g:\($0.0)>\($0.1)</g:\($0.0)>" }.joined() + "</g:\(name)>"
       }
       func set(_ property: String, _ value: String) {
@@ -396,7 +404,7 @@ public final class FakeAMT: @unchecked Sendable {
           queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
         }
         return
-          "<g:\(action)_OUTPUT xmlns:g=\"\(uri)\">\(output)<g:ReturnValue>\(result)</g:ReturnValue>"
+          "<g:\(action)_OUTPUT>\(output)<g:ReturnValue>\(result)</g:ReturnValue>"
           + "</g:\(action)_OUTPUT>"
       }
     }
