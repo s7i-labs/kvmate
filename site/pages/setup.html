@@ -32,14 +32,14 @@
     <main>
       <h1>Set up Intel AMT</h1>
       <p>KVMate needs a computer with Intel AMT, and step 1 shows how to check. You do all this once, at the computer you want to reach. You need a display and a keyboard connected to it, and a network cable. A keyboard with a cable is safest, because some wireless ones aren't ready early enough.</p>
-      <p>The pictures are from an HP desktop with AMT 16.1. Other makers and versions use other keys and may name things differently.</p>
+      <p>The pictures are redrawn from an HP desktop with AMT 16.1. Other makers and versions use other keys and may name things differently.</p>
 
       <ol class="guide">
         <li>
           <h2>Check that it has AMT, and that it's on</h2>
           <p>Install the newest BIOS from the computer's maker first, because that's how security fixes for AMT arrive.</p>
           <p>Open the computer's BIOS setup, the settings menu you reach with a key as it starts. On this HP, press F10 as it starts, then go to Advanced, Remote Management Options. Intel Active Management Technology (AMT) should be ticked. If you can't find AMT, ask the maker whether your model has it before you go on.</p>
-          <img class="menu" src="/setup/hp-options.jpeg" width="764" height="304" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked and Unconfigure AMT on next boot set to Do Not Apply">
+          <img class="menu" src="/setup/hp-options.svg" width="640" height="436" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked and Unconfigure AMT on next boot set to Do Not Apply">
           <p>If AMT was set up before and nobody knows its password, set Unconfigure AMT on next boot to Apply. This erases AMT's old settings and password, not the files on the computer.</p>
         </li>
         <li>

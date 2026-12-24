@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="436" viewBox="0 0 640 436" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" fill="#1D1D1F">
+<!-- Redrawn from metadata/real/hp-options.jpeg, the real page on an HP desktop. Same words, order and settings. -->
+<rect width="640" height="436" fill="#FFFFFF"/>
+<text x="28" y="46" font-size="21" font-weight="600">Remote Management Options</text>
+<rect x="14" y="71" width="612" height="42" rx="9" fill="#0B6BCB"/>
+<rect x="29" y="82" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5"/>
+<path d="M34 92l4 4.5 7-9" fill="none" stroke="#0B6BCB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="98.5" fill="#FFFFFF">Intel Active Management Technology (AMT)</text>
+<circle cx="470" cy="92" r="10" fill="#FFFFFF"/><text x="470" y="97" font-size="14" font-weight="700" text-anchor="middle" fill="#0B6BCB">?</text>
+<rect x="29" y="125" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#86868B" stroke-width="1.5"/>
+<text x="62" y="141.5">USB Key Provisioning Support</text>
+<rect x="29" y="168" width="20" height="20" rx="5" fill="#0B6BCB" stroke="#0B6BCB" stroke-width="1.5"/>
+<path d="M34 178l4 4.5 7-9" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="184.5">USB Redirection Support</text>
+<text x="28" y="227.5">Unconfigure AMT on next boot</text>
+<rect x="350" y="204" width="176" height="34" rx="8" fill="#FFFFFF" stroke="#86868B" stroke-width="1.5"/><text x="364" y="227.5">Do Not Apply</text><path d="M500 218l6 6 6-6" fill="none" stroke="#515154" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="552" cy="221" r="10" fill="#6E6E73"/><text x="552" y="226" font-size="14" font-weight="700" text-anchor="middle" fill="#FFFFFF">?</text>
+<text x="28" y="270.5">SOL Terminal Emulation Mode</text>
+<rect x="350" y="247" width="176" height="34" rx="8" fill="#FFFFFF" stroke="#86868B" stroke-width="1.5"/><text x="364" y="270.5">ANSI</text><path d="M500 261l6 6 6-6" fill="none" stroke="#515154" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="29" y="297" width="20" height="20" rx="5" fill="#0B6BCB" stroke="#0B6BCB" stroke-width="1.5"/>
+<path d="M34 307l4 4.5 7-9" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="313.5">Show Unconfigure ME Confirmation Prompt</text>
+<rect x="29" y="340" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#86868B" stroke-width="1.5"/>
+<text x="62" y="356.5">Verbose Boot Messages</text>
+<rect x="29" y="383" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#86868B" stroke-width="1.5"/>
+<text x="62" y="399.5">Watchdog Timer</text>
+<circle cx="216" cy="393" r="10" fill="#6E6E73"/><text x="216" y="398" font-size="14" font-weight="700" text-anchor="middle" fill="#FFFFFF">?</text>
+</svg>

@@ -11,7 +11,7 @@ changes what it saves or sends, change `../policy/` in the same commit, and the 
     kit/site check            # links, contrast, tags, the policy's date
     kit/site images           # draw og.png and the touch icon again
 
-`public/screens/` has pictures of the app with the owner's real server, in light and dark: `just store-pictures`.
+`public/screens/` has pictures of the app with the owner's real server and three example names in the list, in light and dark: `just store-pictures`.
 
 `public/setup/` has the AMT menu for the setup guide, drawn by `site/draw-setup` with the same words as on the owner's HP
-computer. `hp-options.jpeg` is the real picture. App/HelpView.swift has the same steps, so change both.
+computer. `hp-options.svg` is redrawn from `metadata/real/hp-options.jpeg`. App/HelpView.swift has the same steps, so change both.
