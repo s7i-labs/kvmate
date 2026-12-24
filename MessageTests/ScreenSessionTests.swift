@@ -154,6 +154,17 @@ final class ScreenSessionTests: XCTestCase {
     XCTAssertEqual(output.send, [3, 0, 0, 0, 0, 0, 0, 6, 0, 3])
   }
 
+  func testManyNewSizesAreRefused() throws {
+    var session = try openSession()
+    let size: [UInt8] = [0, 0, 0, 0, 16, 0, 16, 0, 0xFF, 0xFF, 0xFF, 0x21]
+    let sizes: [UInt8] = [0, 0, 0, 200] + Array(repeating: size, count: 200).joined()
+    XCTAssertThrowsError(try session.receive(sizes))
+    session = try openSession()
+    XCTAssertThrowsError(
+      try session.receive([0, 0, 0, 1, 0, 0, 0, 0, 32, 0, 32, 0, 0xFF, 0xFF, 0xFF, 0x21]),
+      "Too large")
+  }
+
   func testEmptyUpdateAndOtherMessages() throws {
     var session = try openSession()
     XCTAssertFalse(session.hasDataChannel)

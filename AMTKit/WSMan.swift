@@ -44,6 +44,7 @@ enum WSMan {
   enum Operation: Sendable {
     case get
     case put(Instance)
+    case delete
     case enumerate
     case pull(context: String)
     /// `arguments` is XML, with the prefix `r` for the class
@@ -63,7 +64,10 @@ enum WSMan {
     }
   }
 
-  static func request(_ operation: Operation, on className: String, id: Int) -> String {
+  /// `selectors` say which object is meant, for a class that has several
+  static func request(
+    _ operation: Operation, on className: String, selectors: [String: String] = [:], id: Int
+  ) -> String {
     let uri = uri(className)
     let action: String
     let body: String
@@ -77,6 +81,9 @@ enum WSMan {
         "<r:\($0.name)>\(xmlEscaped($0.value))</r:\($0.name)>"
       }
       body = "<r:\(className) xmlns:r=\"\(uri)\">\(properties.joined())</r:\(className)>"
+    case .delete:
+      action = "\(transfer)/Delete"
+      body = ""
     case .enumerate:
       action = "\(enumeration)/Enumerate"
       body = "<Enumerate xmlns=\"\(enumeration)\" />"
@@ -90,6 +97,9 @@ enum WSMan {
       action = "\(uri)/\(method)"
       body = "<r:\(method)_INPUT xmlns:r=\"\(uri)\">\(arguments)</r:\(method)_INPUT>"
     }
+    let chosen = selectors.sorted { $0.key < $1.key }
+      .map { "<w:Selector Name=\"\($0.key)\">\(xmlEscaped($0.value))</w:Selector>" }.joined()
+    let selectorSet = chosen.isEmpty ? "" : "<w:SelectorSet>\(chosen)</w:SelectorSet>"
     return """
       <?xml version="1.0" encoding="utf-8"?>\
       <Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" \
@@ -100,7 +110,7 @@ enum WSMan {
       <Header><a:Action>\(action)</a:Action><a:To>\(path)</a:To>\
       <w:ResourceURI>\(uri)</w:ResourceURI><a:MessageID>\(id)</a:MessageID>\
       <a:ReplyTo><a:Address>\(anonymous)</a:Address></a:ReplyTo>\
-      <w:OperationTimeout>PT60S</w:OperationTimeout></Header>\
+      <w:OperationTimeout>PT60S</w:OperationTimeout>\(selectorSet)</Header>\
       <Body>\(body)</Body></Envelope>
       """
   }

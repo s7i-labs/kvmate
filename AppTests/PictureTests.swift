@@ -53,6 +53,10 @@ final class PictureTests: XCTestCase {
       NavigationStack { ComputerView(library: library, model: model) }.frame(
         width: 540, height: 640),
       "3b-main")
+    try await drawWindow(library, "3c-window", width: 760)
+    model.tab = .securityLog
+    await model.loadDetails()
+    try await drawWindow(library, "3d-small-window", width: 640)
     for (tab, name) in [(ComputerModel.Tab.hardware, "10-hardware"), (.events, "11-events")] {
       model.tab = tab
       await model.loadDetails()
@@ -62,6 +66,18 @@ final class PictureTests: XCTestCase {
         try await draw(EventsView(model: model).frame(width: 540, height: 300), name)
       }
     }
+    model.tab = .securityLog
+    await model.loadDetails()
+    try await draw(
+      SecurityLogView(model: model).frame(width: 600, height: 300), "17-security-log")
+    for (danger, name) in zip(
+      ComputerModel.Danger.allCases, ["accounts", "network", "wifi", "consent", "features"])
+    {
+      try await draw(DangerSheet(model: model, danger: danger), "18-danger-\(name)")
+    }
+    try await draw(
+      PasswordForm(account: nil, isOwn: false, isShown: .constant(true)) { _, _, _ in }
+        .frame(width: 500, height: 380), "19-new-account")
     try await draw(
       FindView(
         library: library, addresses: { ["127.0.0.1"] },
@@ -107,6 +123,30 @@ final class PictureTests: XCTestCase {
     try await draw(
       ScreenWindow(model: demo, screen: demo.screen).frame(width: 900, height: 560), "8-demo"
     ) { demo.screen.phase == .live && demo.screen.image != nil }
+  }
+
+  /// With its toolbar, to see that everything fits
+  private func drawWindow(_ library: Library, _ name: String, width: CGFloat)
+    async throws
+  {
+    let controller = NSHostingController(rootView: MainView(library: library))
+    controller.sceneBridgingOptions = .all
+    let window = NSWindow(contentViewController: controller)
+    window.isReleasedWhenClosed = false
+    window.styleMask.insert(.resizable)
+    window.setContentSize(CGSize(width: width, height: 620))
+    window.layoutIfNeeded()
+    try await Task.sleep(for: .milliseconds(500))
+    let frame = try XCTUnwrap(window.contentView?.superview)
+    let bitmap = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+    frame.cacheDisplay(in: frame.bounds, to: bitmap)
+    let picture = XCTAttachment(
+      data: try XCTUnwrap(bitmap.representation(using: .png, properties: [:])),
+      uniformTypeIdentifier: "public.png")
+    picture.name = "\(name).png"
+    picture.lifetime = .keepAlways
+    add(picture)
+    window.close()
   }
 
   private func drawConsole(_ model: ComputerModel) async throws {

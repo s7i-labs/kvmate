@@ -199,8 +199,8 @@ final class FakeScreen: @unchecked Sendable {
     guard fields.count == 8 else { return false }
     return fields[0] == FakeAMT.username && fields[2] == nonce
       && fields[6]
-        == FakeAMT.expectedResponse(
-          username: fields[0], nonce: nonce, count: fields[5], cnonce: fields[4], uri: fields[3])
+        == amt.expectedResponse(
+          nonce: nonce, count: fields[5], cnonce: fields[4], uri: fields[3])
   }
 
   private func be16(_ value: Int) -> [UInt8] { [UInt8(value >> 8), UInt8(value & 255)] }

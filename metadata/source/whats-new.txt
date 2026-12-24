@@ -3,3 +3,5 @@
 • See its model, serial number, processor, memory and disks
 • Read the events its hardware recorded
 • Open a text console (Serial over LAN)
+• Read AMT's security log
+• Change AMT's own passwords, accounts, network and features, in a new Danger menu

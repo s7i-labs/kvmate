@@ -135,12 +135,40 @@ struct EventsView: View {
   }
 }
 
+struct SecurityLogView: View {
+  let model: ComputerModel
+
+  var body: some View {
+    if let events = model.securityLog {
+      Table(events) {
+        TableColumn("Date") { event in
+          Text(event.date, format: .dateTime.year().month().day().hour().minute())
+        }
+        .width(min: 150, ideal: 160)
+        TableColumn("What happened") { Text($0.text).help($0.text) }.width(min: 130, ideal: 170)
+        TableColumn("By") { Text($0.account).help($0.account) }.width(min: 50, ideal: 85)
+        TableColumn("From") { Text($0.address ?? "") }.width(min: 60, ideal: 95)
+      }
+      .overlay {
+        if events.isEmpty {
+          ContentUnavailableView(
+            "Nothing recorded", systemImage: "list.bullet",
+            description: Text("Not every AMT keeps this log."))
+        }
+      }
+    } else {
+      Loading(model: model)
+    }
+  }
+}
+
 extension ComputerModel.Tab {
   var title: String {
     switch self {
     case .status: "Status"
     case .hardware: "Hardware"
     case .events: "Events"
+    case .securityLog: "Security Log"
     }
   }
 }

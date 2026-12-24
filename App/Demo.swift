@@ -9,6 +9,16 @@ final class DemoComputer: Management, @unchecked Sendable {
   private var power = PowerState.on
   private var showing = Showing.console
   private var sessions: [any DemoSession] = []
+  private var people = [
+    AMTAccount(handle: nil, name: "admin", access: .full, isOn: true),
+    AMTAccount(handle: 1, name: "helper", access: .remoteControl, isOn: true),
+  ]
+  private var place = Addressing(
+    mode: .automatic, address: "192.0.2.10", subnetMask: "255.255.255.0", gateway: "192.0.2.1",
+    dns: "192.0.2.1")
+  private var air = WiFi(use: .off, networks: [])
+  private var consent = ConsentPolicy.never
+  private var features: Set<RemoteFeature> = [.screen, .console, .port]
 
   var current: Showing { lock.withLock { power == .on ? showing : .nothing } }
 
@@ -23,12 +33,14 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.version = "16.1.0"
     status.controlMode = .admin
     status.hostName = "demo"
-    status.consentRequired = false
-    status.redirectionPort = true
-    status.remoteScreen = true
+    let (consent, features) = lock.withLock { (consent, features) }
+    status.consentRequired = consent != .never
+    status.consentRequiredForAll = consent == .everything
+    status.redirectionPort = features.contains(.port)
+    status.remoteScreen = features.contains(.screen)
     status.screenInUse = lock.withLock { sessions.contains { $0 is DemoScreen } }
-    status.serialOverLAN = true
-    status.storageRedirection = false
+    status.serialOverLAN = features.contains(.console)
+    status.storageRedirection = features.contains(.storage)
     status.canBootToSetup = true
     status.bootDevices = [.network, .disk]
     status.canShutDown = true
@@ -50,8 +62,8 @@ final class DemoComputer: Management, @unchecked Sendable {
     for session in open { session.drop() }
   }
 
-  func enableRemoteScreen() async throws {}
-  func enableConsole() async throws {}
+  func enableRemoteScreen() async throws { lock.withLock { features.formUnion([.screen, .port]) } }
+  func enableConsole() async throws { lock.withLock { features.formUnion([.console, .port]) } }
 
   func hardware() async throws -> Hardware {
     var hardware = Hardware()
@@ -76,6 +88,53 @@ final class DemoComputer: Management, @unchecked Sendable {
       HardwareEvent(
         id: index, date: Date(timeIntervalSinceNow: Double(-3600 * (1 + index * 7))),
         text: event.0, part: event.1, severity: event.2)
+    }
+  }
+
+  func securityLog() async throws -> [SecurityEvent] {
+    ["Remote screen opened", "Restarted", "A sign-in failed"].enumerated().map { index, text in
+      SecurityEvent(
+        id: index, date: Date(timeIntervalSinceNow: Double(-3600 * (1 + index * 5))), text: text,
+        account: "admin", address: "192.0.2.20")
+    }
+  }
+
+  func accounts() async throws -> [AMTAccount] { lock.withLock { people } }
+  func setPassword(_ password: String, of account: AMTAccount) async throws {}
+
+  func addAccount(_ name: String, password: String, access: AMTAccount.Access) async throws {
+    lock.withLock {
+      let handle = 1 + (people.compactMap(\.handle).max() ?? 0)
+      people.append(AMTAccount(handle: handle, name: name, access: access, isOn: true))
+    }
+  }
+
+  func setAccount(_ account: AMTAccount, isOn: Bool) async throws {
+    lock.withLock {
+      guard let index = people.firstIndex(where: { $0.id == account.id }) else { return }
+      people[index] = AMTAccount(
+        handle: account.handle, name: account.name, access: account.access, isOn: isOn)
+    }
+  }
+
+  func removeAccount(_ account: AMTAccount) async throws {
+    lock.withLock { people.removeAll { $0.id == account.id } }
+  }
+
+  func addressing() async throws -> Addressing? { lock.withLock { place } }
+  func setAddressing(_ addressing: Addressing) async throws { lock.withLock { place = addressing } }
+  func wifi() async throws -> WiFi? { lock.withLock { air } }
+  func setWiFi(_ use: WiFi.Use) async throws { lock.withLock { air.use = use } }
+  func addNetwork(_ network: WiFi.Network, password: String) async throws {
+    lock.withLock { air.networks.append(network) }
+  }
+  func removeNetwork(_ network: WiFi.Network) async throws {
+    lock.withLock { air.networks.removeAll { $0.id == network.id } }
+  }
+  func setConsent(_ policy: ConsentPolicy) async throws { lock.withLock { consent = policy } }
+  func setFeature(_ feature: RemoteFeature, isOn: Bool) async throws {
+    lock.withLock {
+      if isOn { features.insert(feature) } else { features.remove(feature) }
     }
   }
 

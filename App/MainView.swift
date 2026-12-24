@@ -113,7 +113,7 @@ extension ComputerModel {
 /// The chosen computer: signing in, or its status
 struct ComputerView: View {
   let library: Library
-  let model: ComputerModel
+  @Bindable var model: ComputerModel
   @State private var asking: PowerAction?
 
   private var showDemo: (() -> Void)? {
@@ -124,7 +124,10 @@ struct ComputerView: View {
     Group {
       if model.phase == .connected {
         ConnectedView(model: model)
-          .toolbar { PowerMenu(model: model, asking: $asking) }
+          .toolbar {
+            PowerMenu(model: model, asking: $asking)
+            DangerMenu(model: model)
+          }
       } else {
         SignInView(
           model: model, showDemo: showDemo,
@@ -133,6 +136,7 @@ struct ComputerView: View {
     }
     .navigationTitle(model.title)
     .powerConfirmation(model, asking: $asking)
+    .sheet(item: $model.danger) { DangerSheet(model: model, danger: $0) }
     .focusedSceneValue(\.computer, model)
     .focusedSceneValue(\.asking, $asking)
   }
@@ -142,24 +146,27 @@ private struct ConnectedView: View {
   @Bindable var model: ComputerModel
 
   var body: some View {
-    Group {
+    VStack(spacing: 0) {
+      // In the toolbar it would push the menus out of a small window
+      Picker("Show", selection: $model.tab) {
+        ForEach(ComputerModel.Tab.allCases, id: \.self) { Text($0.title) }
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .fixedSize()
+      .padding(.vertical, 10)
       switch model.tab {
       case .status: StatusView(model: model)
       case .hardware: HardwareView(model: model)
       case .events: EventsView(model: model)
+      case .securityLog: SecurityLogView(model: model)
       }
     }
     .toolbar {
-      ToolbarItem(placement: .principal) {
-        Picker("Show", selection: $model.tab) {
-          ForEach(ComputerModel.Tab.allCases, id: \.self) { Text($0.title) }
-        }
-        .pickerStyle(.segmented)
-      }
-      if model.tab == .events {
+      if model.tab == .events || model.tab == .securityLog {
         ToolbarItem {
           Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.loadDetails() } }
-            .help("Read the events again")
+            .help("Read the list again")
         }
       }
     }

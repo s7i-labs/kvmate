@@ -40,6 +40,8 @@ struct ScreenSession {
   private var state = State.version
   private var buffer: [UInt8] = []
   private var resized = false
+  /// Each one takes new memory, so nothing may ask for many at once
+  private var newSizes = 0
   private let inflater = Inflater()
 
   /// - Parameter controlsCompression: AMT 16 and later can be asked to compress tiles
@@ -47,6 +49,7 @@ struct ScreenSession {
 
   mutating func receive(_ bytes: [UInt8]) throws -> Output {
     buffer += bytes
+    newSizes = 0
     var output = Output()
     var consumed = 0
     while consumed < buffer.count {
@@ -142,7 +145,10 @@ struct ScreenSession {
   }
 
   private mutating func resize(_ width: Int, _ height: Int) throws {
-    guard (1...8192).contains(width), (1...8192).contains(height) else {
+    newSizes += 1
+    guard (1...8192).contains(width), (1...8192).contains(height), width * height <= 1 << 24,
+      newSizes <= 4
+    else {
       throw AMTError.unreadable("a screen of \(width)x\(height)")
     }
     framebuffer = Framebuffer(width: width, height: height)

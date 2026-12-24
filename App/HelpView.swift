@@ -72,6 +72,19 @@ struct HelpView: View {
         + "reported differs between makers. Times are matched to this Mac's clock."
     ),
     (
+      "Security log",
+      "This is AMT's own record of what was done with it, such as sign-ins that failed and "
+        + "settings that changed. It's empty if the computer's AMT doesn't keep one."
+    ),
+    (
+      "The Danger menu",
+      """
+      This changes AMT itself: its accounts and passwords, network address, Wi-Fi, consent and remote features. A mistake can lock you out until someone resets AMT at the computer, so each change asks you first.
+      Save a new password somewhere safe before you change it. The app sends new passwords only over an encrypted connection.
+      After a change of address, connect to the computer at the new one.
+      """
+    ),
+    (
       "Do Not Disturb",
       "Turn this on before a BIOS or firmware update. The app then doesn't contact the computer "
         + "at all until you turn it off."

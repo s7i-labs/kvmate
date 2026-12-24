@@ -35,6 +35,19 @@ public final class FakeAMT: @unchecked Sendable {
     public var version = "16.1.25.1932"
     /// Counted down as sign-ins are asked to start over with a new nonce
     public var staleNonces = 0
+    /// The accounts besides the main one, by handle
+    public var accounts: [Int: [(String, String)]] = [
+      1: [("DigestUsername", "helper"), ("AccessPermission", "1")]
+        + [2, 4, 5, 13, 19].map { ("Realms", "\($0)") },
+      2: [("DigestUsername", "$$uns"), ("AccessPermission", "0"), ("Realms", "3")],
+    ]
+    public var disabledAccounts: Set<Int> = []
+    /// What the main account's password is kept as
+    var mainDigest = FakeAMT.digest(FakeAMT.username, FakeAMT.password)
+    /// The records of the security log
+    public var securityRecords = FakeAMT.defaultSecurityRecords
+    /// Changes what is sent, to see what the app makes of it
+    public var damage: (@Sendable (String) -> String)?
     var nonce = "nonce-0"
     var screenOpensAt = Date.distantPast
   }
@@ -125,15 +138,20 @@ public final class FakeAMT: @unchecked Sendable {
 
   /// The answer that the right password gives. Written apart from the app's own code, so
   /// that a mistake there shows.
-  static func expectedResponse(
-    username: String, nonce: String, count: String, cnonce: String, method: String = "POST",
-    uri: String
+  func expectedResponse(
+    nonce: String, count: String, cnonce: String, method: String = "POST", uri: String
   ) -> String {
-    func hash(_ text: String) -> String {
-      Insecure.MD5.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-    let user = hash("\(username):\(realm):\(password)")
+    let user = withState { $0.mainDigest }
+    let hash = Self.hash
     return hash("\(user):\(nonce):\(count):\(cnonce):auth:\(hash("\(method):\(uri)"))")
+  }
+
+  private static func hash(_ text: String) -> String {
+    Insecure.MD5.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func digest(_ username: String, _ password: String) -> String {
+    hash("\(username):\(realm):\(password)")
   }
 
   // MARK: Management
@@ -145,7 +163,7 @@ public final class FakeAMT: @unchecked Sendable {
 
   static let defaultObjects: [String: [(String, String)]] = [
     "CIM_ServiceAvailableToElement": powered("2"),
-    "AMT_GeneralSettings": [("HostName", "fake-server")],
+    "AMT_GeneralSettings": [("HostName", "fake-server"), ("DigestRealm", realm)],
     "IPS_HostBasedSetupService": [("CurrentControlMode", "2")],
     "IPS_OptInService": [("OptInRequired", "0"), ("OptInState", "0")],
     "AMT_RedirectionService": [
@@ -155,7 +173,13 @@ public final class FakeAMT: @unchecked Sendable {
     "CIM_KVMRedirectionSAP": [("EnabledState", "6"), ("RequestedState", "2")],
     "IPS_KVMRedirectionSettingData": [("SessionTimeout", "3")],
     "IPS_ScreenSettingData": [("IsActive", "true"), ("IsActive", "true"), ("IsActive", "false")],
-    "AMT_EthernetPortSettings": [("LinkIsUp", "true")],
+    "AMT_EthernetPortSettings": [
+      ("DHCPEnabled", "true"), ("DefaultGateway", "192.168.1.1"),
+      ("InstanceID", "Intel(r) AMT Ethernet Port Settings 0"), ("IPAddress", "192.168.1.20"),
+      ("IpSyncEnabled", "true"), ("LinkIsUp", "true"), ("PrimaryDNS", "192.168.1.1"),
+      ("SharedStaticIp", "false"), ("SubnetMask", "255.255.255.0"),
+    ],
+    "CIM_WiFiPort": [("EnabledState", "3")],
     "CIM_EthernetPort": [("Speed", "2500000000")],
     "AMT_BootCapabilities": [
       ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("ForceHardDriveBoot", "true"),
@@ -176,6 +200,17 @@ public final class FakeAMT: @unchecked Sendable {
   ]
 
   static let defaultLists: [String: [[(String, String)]]] = [
+    "CIM_WiFiEndpointSettings": [
+      [
+        ("AuthenticationMethod", "1"), ("ElementName", "Endpoint User Settings"),
+        ("InstanceID", "Intel(r) AMT:WiFi Endpoint User Settings"), ("Priority", "0"),
+      ],
+      [
+        ("AuthenticationMethod", "6"), ("ElementName", "Office"),
+        ("InstanceID", "Intel(r) AMT:WiFi Endpoint Settings Office"), ("Priority", "1"),
+        ("SSID", "Office"),
+      ],
+    ],
     "CIM_Processor": [[("DeviceID", "CPU 0")]],
     "CIM_Chip": [
       [("Manufacturer", "Intel(R) Corporation"), ("Version", "Intel(R)  Core(TM) i7-12700")],
@@ -202,6 +237,24 @@ public final class FakeAMT: @unchecked Sendable {
       + [255, sensor, 111, offset, 104, severity, 255, entity, 0]
       + data + [UInt8](repeating: 0, count: 8 - data.count)
   }
+
+  /// A record of the security log
+  public static func securityRecord(
+    _ code: Int, by account: String?, at time: Int, from address: String = ""
+  ) -> [UInt8] {
+    func pair(_ number: Int) -> [UInt8] { [UInt8(number >> 8 & 255), UInt8(number & 255)] }
+    func text(_ text: String) -> [UInt8] { [UInt8(text.utf8.count)] + Array(text.utf8) }
+    let start: [UInt8] = pair(code / 100) + pair(code % 100)
+    let who: [UInt8] = account.map { [0] + text($0) } ?? [2]
+    let when: [UInt8] = pair(time >> 16) + pair(time & 0xFFFF)
+    return start + who + when + [0] + text(address) + [0]
+  }
+
+  static let defaultSecurityRecords = [
+    securityRecord(1601, by: nil, at: 1_797_000_000),
+    securityRecord(1605, by: "admin", at: 1_797_100_000, from: "192.168.1.9"),
+    securityRecord(1703, by: "admin", at: 1_797_200_000, from: "192.168.1.9"),
+  ]
 
   static let defaultEvents: [[[UInt8]]] = [
     [
@@ -251,11 +304,27 @@ public final class FakeAMT: @unchecked Sendable {
         let properties = message.matches(of: /<r:(\w+)>([^<]*)<\/r:/).map {
           (String($0.1), String($0.2))
         }
+        // It has several, so the one that's meant must be named
+        if name == "AMT_EthernetPortSettings",
+          !message.contains(
+            "Selector Name=\"InstanceID\">Intel(r) AMT Ethernet Port Settings 0<")
+        {
+          return nil
+        }
         // As AMT does
         if properties.contains(where: { $0.0 == "BIOSLastStatus" }) { return nil }
         state.objects[name] = properties
         state.calls.append("Put \(name)")
         return xml(properties)
+      case "Delete":
+        guard let id = message.firstMatch(of: /Selector Name="InstanceID">([^<]*)</)?.1,
+          let index = state.lists[name]?.firstIndex(where: { object in
+            object.contains { $0 == ("InstanceID", String(id)) }
+          })
+        else { return nil }
+        state.lists[name]?.remove(at: index)
+        state.calls.append("Delete \(name)")
+        return ""
       default:
         state.calls.append("\(action) \(name)")
         var result = state.failures[String(action)] ?? 0
@@ -290,13 +359,35 @@ public final class FakeAMT: @unchecked Sendable {
         case "ChangeBootOrder":
           let source = message.firstMatch(of: /Selector Name="InstanceID">([^<]*)</)?.1
           state.calls.append("boot from \(source ?? "usual")")
+        case let method where result == 0 && Self.accountMethods.contains(String(method)):
+          (result, output) = Self.changeAccounts(String(method), message, &state)
+        case "ReadRecords":
+          // One at a time, since AMT splits a long log
+          let start = message.firstMatch(of: /StartIndex>(\d+)</).flatMap { Int($0.1) } ?? 1
+          output = "<g:TotalRecordCount>\(state.securityRecords.count)</g:TotalRecordCount>"
+          if state.securityRecords.indices.contains(start - 1) {
+            let record = Data(state.securityRecords[start - 1]).base64EncodedString()
+            output +=
+              "<g:RecordsReturned>1</g:RecordsReturned><g:EventRecords>\(record)</g:EventRecords>"
+          }
+        case "AddWiFiSettings":
+          let input = message.matches(of: /<q:(\w+)>([^<]*)<\/q:/).map {
+            (String($0.1), String($0.2))
+          }
+          state.lists["CIM_WiFiEndpointSettings"]?.append(input)
+        case "RequestStateChange" where name == "CIM_WiFiPort":
+          if let new = message.firstMatch(of: /RequestedState>(\d+)</)?.1 {
+            set("EnabledState", String(new))
+          }
         case "RequestStateChange" where name == "AMT_RedirectionService":
           if let new = message.firstMatch(of: /RequestedState>(\d+)</)?.1 {
             set("EnabledState", String(new))
           }
         default: break
         }
-        if name == "CIM_KVMRedirectionSAP" { set("EnabledState", "6") }
+        if name == "CIM_KVMRedirectionSAP" {
+          set("EnabledState", message.contains("RequestedState>3<") ? "3" : "6")
+        }
         if result == 0, let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
           state.calls.append("power \(power)")
           state.objects["CIM_ServiceAvailableToElement"] = Self.powered(
@@ -309,5 +400,60 @@ public final class FakeAMT: @unchecked Sendable {
           + "</g:\(action)_OUTPUT>"
       }
     }
+  }
+
+  // MARK: Accounts
+
+  private static let accountMethods: Set<String> = [
+    "GetAdminAclEntry", "SetAdminAclEntryEx", "EnumerateUserAclEntries", "GetUserAclEntryEx",
+    "GetAclEnabledState", "SetAclEnabledState", "AddUserAclEntryEx", "UpdateUserAclEntryEx",
+    "RemoveUserAclEntry",
+  ]
+
+  /// What a method returns, and the rest of its reply
+  private static func changeAccounts(_ method: String, _ message: String, _ state: inout State)
+    -> (Int, String)
+  {
+    let input = message.matches(of: /<r:(\w+)>([^<]*)<\/r:/).map {
+      (String($0.1), String($0.2))
+    }
+    func value(_ name: String) -> String? { input.first { $0.0 == name }?.1 }
+    let entry = input.filter { $0.0 != "Handle" }
+    switch method {
+    case "GetAdminAclEntry": return (0, "<g:Username>\(username)</g:Username>")
+    case "SetAdminAclEntryEx":
+      guard value("Username") == username,
+        let digest = value("DigestPassword").flatMap({ Data(base64Encoded: $0) }),
+        digest.count == 16
+      else { return (1, "") }
+      state.mainDigest = digest.map { String(format: "%02x", $0) }.joined()
+      return (0, "")
+    case "EnumerateUserAclEntries":
+      let handles = state.accounts.keys.sorted().map { "<g:Handles>\($0)</g:Handles>" }
+      return (0, "<g:TotalCount>\(handles.count)</g:TotalCount>" + handles.joined())
+    case "AddUserAclEntryEx":
+      state.accounts[1 + (state.accounts.keys.max() ?? 0)] = entry
+      return (0, "")
+    default: break
+    }
+    // The others are about one account
+    guard let handle = value("Handle").flatMap({ Int($0) }), let account = state.accounts[handle]
+    else { return (1, "") }
+    switch method {
+    case "GetUserAclEntryEx":
+      let shown = account.filter { $0.0 != "DigestPassword" }
+      return (0, shown.map { "<g:\($0.0)>\($0.1)</g:\($0.0)>" }.joined())
+    case "GetAclEnabledState":
+      return (0, "<g:Enabled>\(!state.disabledAccounts.contains(handle))</g:Enabled>")
+    case "SetAclEnabledState":
+      if value("Enabled") == "true" {
+        state.disabledAccounts.remove(handle)
+      } else {
+        state.disabledAccounts.insert(handle)
+      }
+    case "UpdateUserAclEntryEx": state.accounts[handle] = entry
+    default: state.accounts[handle] = nil
+    }
+    return (0, "")
   }
 }

@@ -11,7 +11,8 @@ public actor AMTClient: Management {
   private let credentials: Credentials
   private let session: URLSession
   private let trust: TrustCheck
-  private var challenge: DigestChallenge?
+  private(set) var challenge: DigestChallenge?
+  let isEncrypted: Bool
   private var count = 0
   private var nextID = 1
   private var version: String?
@@ -29,6 +30,7 @@ public actor AMTClient: Management {
       throw AMTError.unreachable("“\(host)” isn't a valid address.")
     }
     self.url = url
+    isEncrypted = security.isEncrypted
     self.credentials = credentials
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = 15
@@ -96,7 +98,7 @@ public actor AMTClient: Management {
       .map { $0.values("IsActive").count { $0.lowercased() == "true" } }
   }
 
-  private static func screenEnabled(_ service: WSMan.Instance) -> Bool {
+  static func screenEnabled(_ service: WSMan.Instance) -> Bool {
     // 2 is enabled, and 6 is enabled with no session
     [2, 6].contains(service.int("EnabledState"))
   }
@@ -234,7 +236,7 @@ public actor AMTClient: Management {
 
   // MARK: Messages
 
-  private func get(_ className: String) async throws -> WSMan.Instance {
+  func get(_ className: String) async throws -> WSMan.Instance {
     guard let node = try await send(.get, to: className).children.first else {
       throw AMTError.invalidReply
     }
@@ -258,7 +260,7 @@ public actor AMTClient: Management {
     }
   }
 
-  private func enumerate(_ className: String) async throws -> [WSMan.Instance] {
+  func enumerate(_ className: String) async throws -> [WSMan.Instance] {
     var context = try await send(.enumerate, to: className)["EnumerateResponse"]?[
       "EnumerationContext"]?.text
     var items: [WSMan.Instance] = []
@@ -286,8 +288,11 @@ public actor AMTClient: Management {
     return output
   }
 
-  private func send(_ operation: WSMan.Operation, to className: String) async throws -> XMLNode {
-    let message = WSMan.request(operation, on: className, id: nextID)
+  @discardableResult
+  func send(
+    _ operation: WSMan.Operation, to className: String, selectors: [String: String] = [:]
+  ) async throws -> XMLNode {
+    let message = WSMan.request(operation, on: className, selectors: selectors, id: nextID)
     nextID += 1
     let hadChallenge = challenge != nil
     var (data, response) = try await post(message)

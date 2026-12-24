@@ -19,6 +19,11 @@ FIND AND CHECK
 • Find computers with AMT on your network
 • See the model, serial number, processor, memory and disks
 • Read the events its hardware recorded, such as a failed start
+• Read AMT's security log, where the computer keeps one
+
+MANAGE AMT ITSELF
+• Change AMT's passwords, accounts, network address, Wi-Fi, consent and remote features
+• These are in a Danger menu, because a mistake can lock you out. Each change asks you first
 
 SAFE BY DESIGN
 • Connects straight from your Mac to the computer, with no account

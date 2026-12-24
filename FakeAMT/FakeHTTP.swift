@@ -50,7 +50,8 @@ final class FakeHTTP: @unchecked Sendable {
         + "<s:Header/><s:Body>\(body)</s:Body></s:Envelope>"
     }
     if let body = amt.answer(message) {
-      reply("200 OK", envelope(body))
+      let whole = envelope(body)
+      reply("200 OK", amt.withState { $0.damage }?(whole) ?? whole)
     } else {
       reply(
         "400 Bad Request",
@@ -74,8 +75,8 @@ final class FakeHTTP: @unchecked Sendable {
     }
     return field("nonce") == nonce
       && field("response")
-        == FakeAMT.expectedResponse(
-          username: FakeAMT.username, nonce: nonce, count: field("nc"), cnonce: field("cnonce"),
+        == amt.expectedResponse(
+          nonce: nonce, count: field("nc"), cnonce: field("cnonce"),
           uri: "/wsman")
   }
 

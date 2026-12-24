@@ -63,8 +63,10 @@ struct DigestChallenge: Equatable, Sendable {
 }
 
 func md5(_ text: String) -> String {
-  Insecure.MD5.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+  md5Data(text).map { String(format: "%02x", $0) }.joined()
 }
+
+func md5Data(_ text: String) -> Data { Data(Insecure.MD5.hash(data: Data(text.utf8))) }
 
 func randomHex() -> String {
   (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()

@@ -188,7 +188,7 @@ extension AMTClient {
   }
 
   /// AMT's clock may be wrong, or run on local time. Comparing it with this Mac's settles both.
-  private func secondsBehind() async throws -> Int {
+  func secondsBehind() async throws -> Int {
     do {
       let reply = try await invoke(
         "GetLowAccuracyTimeSynch", on: "AMT_TimeSynchronizationService", "")

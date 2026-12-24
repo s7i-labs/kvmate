@@ -98,7 +98,10 @@ private struct ComputerItems: View {
     } else {
       Menu("Power", systemImage: "power") {}.disabled(true)
     }
-    if let model { DoNotDisturbToggle(model: model) }
+    if let model {
+      DangerMenu(model: model)
+      DoNotDisturbToggle(model: model)
+    }
     Divider()
     Button("Remove…", systemImage: "trash") {
       openWindow(id: MainView.window)

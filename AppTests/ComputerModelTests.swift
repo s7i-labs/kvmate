@@ -160,6 +160,75 @@ final class ComputerModelTests: XCTestCase {
     try await wait("a connection") { model.phase == .connected }
   }
 
+  // MARK: Changing AMT itself
+
+  private func encrypted(_ fake: FakeAMT) async throws -> ComputerModel {
+    let model = model()
+    model.accept(.newCertificate(try await fingerprintAsked(by: model)))
+    try await wait("a connection") { model.phase == .connected }
+    return model
+  }
+
+  func testANewPasswordIsUsedAndSaved() async throws {
+    let fake = try secureFake()
+    defer { fake.stop() }
+    let model = try await encrypted(fake)
+    let accounts = try await model.read { try await $0.accounts() }
+    XCTAssertEqual(accounts.map(model.isOwn), [true, false])
+    let new = "New-fake-1"  // scan:allow opens only the fake
+    try await model.setPassword(new, of: accounts[0])
+    XCTAssertEqual(passwords.saved, ["admin@127.0.0.1": new])
+    await model.refresh()
+    XCTAssertFalse(model.isStale)
+    model.openScreen()
+    try await wait("the picture") { model.screen.image != nil }
+    model.disconnect()
+    model.connect()
+    try await wait("a connection") { model.phase == .connected }
+  }
+
+  func testARefusedPasswordKeepsTheOldOne() async throws {
+    let fake = try secureFake()
+    defer { fake.stop() }
+    let model = try await encrypted(fake)
+    let accounts = try await model.read { try await $0.accounts() }
+    fake.withState { $0.failures["SetAdminAclEntryEx"] = 1 }
+    do {
+      try await model.setPassword("New-fake-1", of: accounts[0])  // scan:allow opens only the fake
+      XCTFail("Went on")
+    } catch {}
+    XCTAssertEqual(passwords.saved, ["admin@127.0.0.1": FakeAMT.password])
+    XCTAssertFalse(model.isWorking)
+    await model.refresh()
+    XCTAssertFalse(model.isStale)
+  }
+
+  func testAnotherAddressTakesThePasswordAndTheTrustAlong() async throws {
+    let fake = try secureFake()
+    defer { fake.stop() }
+    let model = try await encrypted(fake)
+    let trust = model.computer.trust
+    let old = Addressing(mode: .manual, address: "127.0.0.1", subnetMask: "255.255.255.0")
+    var new = old
+    new.address = "192.0.2.30"
+    try await model.setAddressing(new, from: old)
+    XCTAssertEqual(model.phase, .signedOut)
+    XCTAssertEqual(model.computer.host, "192.0.2.30")
+    XCTAssertEqual(model.host, "192.0.2.30")
+    XCTAssertEqual(model.computer.trust, trust)
+    XCTAssertEqual(passwords.saved, ["admin@192.0.2.30": FakeAMT.password])
+    XCTAssertTrue(model.problem?.contains("192.0.2.30") == true)
+  }
+
+  func testTurningTheScreenOffClosesIt() async throws {
+    let model = try await connected()
+    model.openScreen()
+    try await wait("the picture") { model.screen.image != nil }
+    try await model.setFeature(.screen, isOn: false)
+    XCTAssertEqual(model.screen.phase, .idle)
+    XCTAssertEqual(model.status.remoteScreen, false)
+  }
+
   func testChangedCertificateStopsTheSignIn() async throws {
     let first = try secureFake()
     let model = model()

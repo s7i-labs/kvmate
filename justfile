@@ -24,6 +24,10 @@ format:
 test: generate
     xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -quiet
 
+# Feeds damaged data to everything that reads from the network, for longer, and checks memory use
+fuzz rounds="20": generate
+    TEST_RUNNER_FUZZ_ROUNDS={{ rounds }} xcodebuild test -project KVMate.xcodeproj -derivedDataPath build/asan -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/FuzzTests -enableAddressSanitizer YES -quiet
+
 build: generate
     xcodebuild build {{ project }} -scheme KVMate -destination 'platform=macOS' -quiet
 
