@@ -1,1 +1,1 @@
-See and control a computer's screen from your Mac, even in BIOS setup or when its system won't start. No relay and no account.
+See and control a computer's screen from your Mac, even in BIOS setup or when its system won't start. No account needed.

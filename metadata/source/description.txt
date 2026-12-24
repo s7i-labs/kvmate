@@ -15,7 +15,7 @@ POWER
 • Every power action asks you first
 
 SAFE BY DESIGN
-• Connects straight from your Mac to the computer, with no relay or account
+• Connects straight from your Mac to the computer, with no account
 • Uses encryption whenever the computer offers it, and asks before connecting without it
 • Remembers each computer's certificate and warns you if it changes
 • Keeps saved passwords in your Mac's Keychain

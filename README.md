@@ -3,7 +3,7 @@
 A Mac app to manage a computer through Intel AMT: see its state, see and control its screen, and turn it
 on, off or restart it, even when its system or network doesn't work.
 
-It talks straight to AMT with Apple's own frameworks: no relay, no account, no third-party packages.
+It talks straight to AMT with Apple's own frameworks: no account, no third-party packages.
 
 ## Work on it
 
