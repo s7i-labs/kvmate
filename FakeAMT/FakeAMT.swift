@@ -54,7 +54,7 @@ public final class FakeAMT: @unchecked Sendable {
     public var securityRecords = FakeAMT.defaultSecurityRecords
     /// Changes what is sent, to see what the app makes of it
     public var damage: (@Sendable (String) -> String)?
-    var nonce = "nonce-0"
+    var nonces: [String] = []
     var screenOpensAt = Date.distantPast
   }
 
@@ -169,6 +169,9 @@ public final class FakeAMT: @unchecked Sendable {
 
   static let defaultObjects: [String: [(String, String)]] = [
     "CIM_ServiceAvailableToElement": powered("2"),
+    // Only QuMesh reads these two, and the AMT version in CIM_SoftwareIdentity
+    "CIM_AssociatedPowerManagementService": powered("2"),
+    "CIM_ComputerSystem": [("ElementName", "Managed System"), ("Name", "Intel(r) AMT")],
     "AMT_GeneralSettings": [("HostName", "fake-server"), ("DigestRealm", realm)],
     "IPS_HostBasedSetupService": [("CurrentControlMode", "2")],
     "IPS_OptInService": [("OptInRequired", "0"), ("OptInState", "0")],
@@ -182,7 +185,8 @@ public final class FakeAMT: @unchecked Sendable {
     "AMT_EthernetPortSettings": [
       ("DHCPEnabled", "true"), ("DefaultGateway", "192.168.1.1"),
       ("InstanceID", "Intel(r) AMT Ethernet Port Settings 0"), ("IPAddress", "192.168.1.20"),
-      ("IpSyncEnabled", "true"), ("LinkIsUp", "true"), ("PrimaryDNS", "192.168.1.1"),
+      ("IpSyncEnabled", "true"), ("LinkIsUp", "true"), ("MACAddress", "02-00-00-00-00-01"),
+      ("PrimaryDNS", "192.168.1.1"),
       ("SharedStaticIp", "false"), ("SubnetMask", "255.255.255.0"),
     ],
     "CIM_WiFiPort": [("EnabledState", "3")],
@@ -298,6 +302,9 @@ public final class FakeAMT: @unchecked Sendable {
         return "<n:EnumerateResponse><n:EnumerationContext>context-1</n:EnumerationContext>"
           + "</n:EnumerateResponse>"
       case "Pull":
+        if name == "CIM_SoftwareIdentity" {
+          state.lists[name] = [[("InstanceID", "AMT"), ("VersionString", state.version)]]
+        }
         guard let objects = state.lists[name] ?? state.objects[name].map({ [$0] }) else {
           return nil
         }
@@ -398,8 +405,9 @@ public final class FakeAMT: @unchecked Sendable {
         }
         if result == 0, let power = message.firstMatch(of: /PowerState>(\d+)</)?.1 {
           state.calls.append("power \(power)")
-          state.objects["CIM_ServiceAvailableToElement"] = Self.powered(
-            ["8", "12"].contains(power) ? "8" : "2")
+          for name in ["CIM_ServiceAvailableToElement", "CIM_AssociatedPowerManagementService"] {
+            state.objects[name] = Self.powered(["8", "12"].contains(power) ? "8" : "2")
+          }
           state.screenOpensAt = Date() + 6
           queue.asyncAfter(deadline: .now() + 0.5) { self.dropScreens() }
         }

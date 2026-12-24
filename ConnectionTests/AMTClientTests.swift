@@ -57,6 +57,14 @@ final class AMTClientTests: XCTestCase {
     } catch { XCTAssertEqual(error as? AMTError, .wrongPassword) }
   }
 
+  func testSeveralSignInsAtOnce() async throws {
+    let clients = try (0..<8).map { _ in try client() }
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for client in clients { group.addTask { _ = try await client.power() } }
+      try await group.waitForAll()
+    }
+  }
+
   func testSignsInAgainWhenTheNonceExpires() async throws {
     let client = try client()
     _ = try await client.power()

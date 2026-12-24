@@ -34,10 +34,9 @@ final class FakeHTTP: @unchecked Sendable {
 
   private func answer(head: String, message: String) {
     guard isSignedIn(head) else {
-      let nonce = amt.withState { state in
-        state.nonce = "nonce-\(UInt32.random(in: 0...UInt32.max))"
-        return state.nonce
-      }
+      // Earlier ones stay good, since QuMesh asks for several things at once
+      let nonce = "nonce-\(UInt32.random(in: 0...UInt32.max))"
+      amt.withState { $0.nonces = $0.nonces.suffix(99) + [nonce] }
       return reply(
         "401 Unauthorized", "",
         "WWW-Authenticate: Digest realm=\"\(FakeAMT.realm)\", nonce=\"\(nonce)\","
@@ -75,14 +74,15 @@ final class FakeHTTP: @unchecked Sendable {
       let pattern = try! Regex("(?:^|[ ,])\(name)=\"?([^\",\r]*)", as: (Substring, Substring).self)
       return line.firstMatch(of: pattern).map { String($0.1) } ?? ""
     }
-    let nonce = amt.withState { state -> String in
+    let nonce = field("nonce")
+    let isKnown = amt.withState { state in
       if state.staleNonces > 0 {
         state.staleNonces -= 1
-        return "expired"
+        return false
       }
-      return state.nonce
+      return state.nonces.contains(nonce)
     }
-    return field("nonce") == nonce
+    return isKnown
       && field("response")
         == amt.expectedResponse(
           nonce: nonce, count: field("nc"), cnonce: field("cnonce"),
