@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Puts the website together from its parts, shows it, and checks it.
+
+    kit/site build             into build/site. Cloudflare runs this too, through site/wrangler.jsonc
+    kit/site preview           on this Mac, with the real security headers. --port 8787. Stop it with Ctrl-C
+    kit/site check             links, contrast, tags, the policy's date. Runs build first
+    kit/site check --final     also fails on anything still to fill in, and on "coming soon" after release
+    kit/site images            draws the link preview and touch icon from site/*.svg. Needs a Mac
+
+site/pages/ has the two pages. site/features/*.html are the parts of the home page and policy/*.html the points of the
+privacy policy, each in its own file, in the order of their names. A feature adds its own file to both.
+{{ picture status | What it shows }} puts in site/public/screens/status-light.png and status-dark.png.
+"""
+import argparse
+import hashlib
+import html
+import http.server
+import re
+import shutil
+from html.parser import HTMLParser
+
+import apple
+import config
+import marked
+
+NEEDED = ["description", "viewport", "color-scheme", "theme-color", "og:title", "og:description", "og:url", "og:site_name"]
+
+
+def parts(folder, features, root):
+    files = sorted(folder.glob("*.html"))
+    return "\n".join(filter(None, (marked.show(path.read_text(), features, path.relative_to(root)) for path in files)))
+
+
+def picture(site, name, words):
+    """A window of the app, in light and dark. PNG, because its corners and shadow are see-through."""
+    light, dark = (site / f"public/screens/{name}-{look}.png" for look in ("light", "dark"))
+    for path in (light, dark):
+        if not path.exists(): raise apple.Stop(f"there's no picture called {path.name}: see site/README.md")
+    # Shown at half its pixels, so it's sharp on a Retina display
+    width, height = (int.from_bytes(light.read_bytes()[at:at + 4]) // 2 for at in (16, 20))
+    return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="/screens/{dark.name}">'
+            f'<img class="window" src="/screens/{light.name}" width="{width}" height="{height}" alt="{html.escape(words, quote=True)}"></picture>')
+
+
+def build(app, out=None):
+    root, site = app["root"], app["root"] / "site"
+    out = out or root / "build/site"
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(site / "public", out, ignore=shutil.ignore_patterns(".DS_Store"))
+    found = {"features": parts(site / "features", app["features"], root), "policy": parts(root / "policy", app["features"], root)}
+    for page in sorted((site / "pages").glob("*.html")):
+        text = marked.show(page.read_text(), app["features"], page.relative_to(root))
+        if not (site / "public/og.png").exists(): text = re.sub(r".*(og:image|twitter:card).*\n", "", text)
+        if not (site / "public/apple-touch-icon.png").exists(): text = re.sub(r".*apple-touch-icon.*\n", "", text)
+        for name, value in found.items(): text = text.replace("{{ %s }}" % name, value)
+        text = re.sub(r"\{\{ picture ([\w-]+) \| (.*?) \}\}", lambda m: picture(site, m[1], m[2]), text)
+        text = re.sub(r"<!--.*?-->\s*", "", text, flags=re.S)
+        (out / page.name).write_text(text.rstrip("\n") + "\n")
+    # kit/release compares this with the live one, to know whether the site has been published.
+    everything = hashlib.sha256()
+    for path in sorted(path for path in out.rglob("*") if path.is_file()):
+        everything.update(f"{path.relative_to(out)}\0".encode() + path.read_bytes())
+    version = everything.hexdigest()[:16]
+    (out / "version.txt").write_text(version + "\n")
+    return version
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.tags, self.metas, self.ids, self.title, self.inside = [], {}, set(), "", None
+        self.feed(text)
+
+    def handle_starttag(self, tag, values):
+        values = dict(values)
+        self.tags.append((tag, values))
+        self.inside = tag
+        if "id" in values: self.ids.add(values["id"])
+        if tag == "meta": self.metas[values.get("name") or values.get("property")] = values.get("content")
+
+    def handle_data(self, data):
+        if self.inside == "title": self.title += data.strip()
+
+    def handle_endtag(self, tag):
+        self.inside = None
+
+
+def find(out, address):
+    """The file Cloudflare serves for a path: /privacy is privacy.html."""
+    path = address.strip("/") or "index.html"
+    return next((out / name for name in (path, f"{path}.html") if (out / name).is_file()), None)
+
+
+def check_page(out, path, pages, domain):
+    page, problems = pages[path.name], []
+    problems += [f"no {name} tag" for name in NEEDED if not page.metas.get(name)]
+    if not page.title: problems.append("no title")
+    counts = [tag for tag, _ in page.tags]
+    if counts.count("h1") != 1: problems.append(f"{counts.count('h1')} h1 headings, and it needs one")
+    if not any(tag == "html" and values.get("lang") for tag, values in page.tags): problems.append("the html tag has no lang")
+    if not any(tag == "link" and values.get("rel") == "canonical" for tag, values in page.tags): problems.append("no canonical link")
+    for tag, values in page.tags:
+        if tag in ("script", "iframe", "form", "style"): problems.append(f"<{tag}> isn't allowed: the site has no scripts or trackers, and one stylesheet")
+        if "style" in values or any(name.startswith("on") for name in values): problems.append(f"<{tag}> has a style or script of its own, which the security header blocks")
+        if tag == "img" and "alt" not in values: problems.append(f"{values.get('src')} has no alt text")
+        loads = tag in ("img", "link", "source") and values.get("rel") != "canonical"
+        links = [values.get("href"), values.get("src"), *(part.split()[0] for part in (values.get("srcset") or "").split(",") if part.strip())]
+        for link in filter(None, links):
+            link = link.removeprefix(f"https://{domain}") or "/"
+            if re.match(r"https?:|//", link):
+                if loads: problems.append(f"loads {link} from another site")
+                continue
+            if link.startswith("mailto:"): continue
+            address, _, anchor = link.partition("#")
+            target = find(out, address) if address else path
+            if not target: problems.append(f"broken link: {link}")
+            elif anchor and target.name in pages and anchor not in pages[target.name].ids: problems.append(f"broken link: nothing on that page is called #{anchor}")
+    image = page.metas.get("og:image")
+    if image and not find(out, image.removeprefix(f"https://{domain}")): problems.append(f"no file for {image}")
+    return [f"{path.name}: {problem}" for problem in problems]
+
+
+def ratio(one, other):
+    def light(color):
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (int(color[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    high, low = sorted((light(one), light(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def check_colors(css):
+    """Text colours against what they sit on: the rule's own background, one from a rule it's inside, or the page and cards."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    colors = {m[1]: (m[2].lower(), m[3].lower()) for m in re.finditer(r"--([\w-]+):\s*light-dark\(#([0-9a-fA-F]{6}),\s*#([0-9a-fA-F]{6})\)", css)}
+    rules = [(part.strip(), body) for names, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css) for part in names.split(",") if not part.strip().startswith((":root", "@"))]
+    backs = {name: found[1] for name, body in rules if (found := re.search(r"background(?:-color)?:\s*var\(--([\w-]+)\)", body))}
+    problems = []
+    for name, body in rules:
+        for value in re.findall(r"(?:^|[;\s])(?:color|fill|background(?:-color)?|stroke):\s*([^;]+)", body):
+            if not re.match(r"var\(--[\w-]+\)|none|transparent|inherit|currentColor", value): problems.append(f"style.css: {name} has the colour {value}. Use one from the top of the file")
+        found = re.search(r"(?:^|[;\s])color:\s*var\(--([\w-]+)\)", body)
+        if not found: continue
+        outside = [back for other, back in backs.items() if other != "body" and (name == other or name.startswith(other + " "))]
+        for back in outside[-1:] or ["paper", "paper-raised"]:
+            missing = [color for color in (found[1], back) if color not in colors]
+            if missing:
+                problems.append(f"style.css: {name} uses --{missing[0]}, which has no light and dark colour")
+                continue
+            for side, look in enumerate(("light", "dark")):
+                got = ratio(colors[found[1]][side], colors[back][side])
+                if got < 4.5: problems.append(f"style.css: {name}: --{found[1]} on --{back} is {got:.1f} to 1 in {look}, and needs 4.5")
+    return list(dict.fromkeys(problems))
+
+
+def check_date(root, text):
+    """The policy's date can't be older than its last change."""
+    from datetime import date, datetime
+    found = re.search(r"Last updated: (\d+ \w+ \d{4})", text)
+    if not found: return ['privacy.html: no "Last updated: 1 January 2026" line']
+    given = datetime.strptime(found[1], "%d %B %Y").date()
+    places = ["policy", "site/pages/privacy.html"]
+    _, changed, _ = apple.run("git", "-C", root, "status", "--porcelain", "--", *places)
+    code, day, _ = apple.run("git", "-C", root, "log", "-1", "--format=%cs", "--", *places)
+    latest = date.today() if changed.strip() else date.fromisoformat(day.strip()) if code == 0 and day.strip() else given
+    if latest <= given: return []
+    return [f"privacy.html: says it was last updated on {found[1]}, but it changed on {latest}. Change the date in site/pages/privacy.html"]
+
+
+def check(app, final=False):
+    build(app)
+    root, out = app["root"], app["root"] / "build/site"
+    texts = {path.name: path.read_text() for path in sorted(out.glob("*.html"))}
+    pages = {name: Page(text) for name, text in texts.items()}
+    problems = [problem for name in pages for problem in check_page(out, out / name, pages, app["domain"])]
+    problems += check_colors((out / "style.css").read_text()) + check_date(root, texts.get("privacy.html", ""))
+    left = [place for name, text in texts.items() for place in marked.to_fill(text, name)]
+    for name, text in texts.items():
+        problems += [f"{name}: {found} was never filled in" for found in sorted(set(re.findall(r"\{\{.*?\}\}|__[A-Z][A-Z0-9_]*__", text)))]
+        if app.get("released") and "coming soon" in text.lower(): left.append(f'{name}: says "coming soon", but app.toml says it\'s released')
+    left += [f"site/public/{name} is missing: run kit/site images" for name in ("og.png", "apple-touch-icon.png") if not (out / name).exists()]
+    return problems + (left if final else []), [] if final else left
+
+
+def images(app):
+    site = app["root"] / "site"
+    for source, name, size in ((site / "og.svg", "og.png", (630, 1200)), (site / "public/icon.svg", "apple-touch-icon.png", (180, 180))):
+        target = site / "public" / name
+        code, _, error = apple.run("sips", "-s", "format", "png", "-z", *size, source, "--out", target)
+        if code or not target.exists(): raise apple.Stop(f"sips couldn't draw {source.name}: {error.strip()}", 2)
+        print(f"  site/public/{name}")
+    return "look at both before you commit them"
+
+
+def server(out, port):
+    """Like Cloudflare: /privacy without .html, and the headers from site/public/_headers."""
+    headers, wanted = [], None
+    for line in (out / "_headers").read_text().splitlines():
+        if line.startswith("/"): wanted = line.strip()
+        elif line.startswith(" ") and wanted == "/*": headers.append([part.strip() for part in line.split(":", 1)])
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *arguments): super().__init__(*arguments, directory=str(out))
+        def translate_path(self, path): return str(find(out, path.split("?")[0].split("#")[0]) or out / "none")
+        def end_headers(self):
+            for name, value in headers: self.send_header(name, value)
+            super().end_headers()
+        def log_message(self, *_): pass
+
+    return http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("what", choices=["build", "preview", "check", "images"])
+    parser.add_argument("--final", action="store_true")
+    parser.add_argument("--port", type=int, default=8787)
+    options = parser.parse_args()
+    app = config.load()
+
+    def work():
+        if options.what == "images": return images(app)
+        if options.what == "build": return f"build/site, version {build(app)}"
+        if options.what == "check":
+            problems, left = check(app, options.final)
+            for line in left: print(f"  later: {line}")
+            for line in problems: print(f"  {line}")
+            if problems: raise apple.Stop(f"{len(problems)} to fix")
+            return f"{len(left)} to finish before release" if left else ""
+        build(app)
+        with server(app["root"] / "build/site", options.port) as running:
+            print(f"http://localhost:{options.port}  Ctrl-C stops it. Run kit/site build after a change", flush=True)
+            try: running.serve_forever()
+            except KeyboardInterrupt: return "stopped"
+
+    apple.main(work, f"site {options.what}")
+
+
+if __name__ == "__main__":
+    main()

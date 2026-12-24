@@ -1,0 +1,9 @@
+{
+  "name": "kvmate-site",
+  "private": true,
+  "description": "kvmate.s7i.dev: put together by kit/site, deployed by Workers Builds with this Wrangler",
+  "packageManager": "npm@10.9.9",
+  "devDependencies": {
+    "wrangler": "4.176.2"
+  }
+}

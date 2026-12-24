@@ -1,0 +1,24 @@
+KVMate lets someone see, control and power their own computer through Intel AMT, a management feature built into the hardware of business computers. It's a general remote screen for the whole computer. It isn't a client for a store, a streaming service or particular software.
+
+SIGNING IN
+There is no account with us, and nothing is for sale. The sign-in fields are for the person's own AMT computer.
+
+NO HARDWARE NEEDED: THE DEMO
+1. Open the app and click Try the Demo. A pretend computer appears. It uses no network.
+2. Open its remote screen, type something and press Return.
+3. Try the Keys and Power menus. Restart into BIOS setup shows a pretend setup page.
+
+WITH REAL HARDWARE
+FILL IN: a link to a video of the app with a real computer.
+
+PERMISSIONS
+• Local Network: macOS asks when someone first connects to a computer on their network.
+• Outgoing connections: to reach the computer at the address the person types.
+• Incoming connections: only for the optional MCP server. It listens on 127.0.0.1, so other devices can't reach it. It's off until the person turns it on in Settings, and each request needs a secret token.
+• Files: to save a picture of the screen where the person chooses.
+
+UNENCRYPTED CONNECTIONS
+Some older AMT computers only offer plain HTTP, at an address the person types. That's why arbitrary loads are allowed. The app asks before it connects without encryption.
+
+AI ASSISTANTS
+The app contains no AI and sends nothing to an AI service. If the person turns on the MCP server, assistant software that they run on the same Mac can ask for a picture of a computer's screen or its status. The switch says that what it sees goes to the assistant's maker.

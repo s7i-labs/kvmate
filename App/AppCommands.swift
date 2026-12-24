@@ -141,6 +141,7 @@ private struct HelpItems: View {
       openWindow(id: HelpView.window)
     }
     .keyboardShortcut("?")
+    Link("Privacy Policy", destination: URL(string: "https://kvmate.s7i.dev/privacy")!)
     Button("Acknowledgements") { openWindow(id: AcknowledgementsView.window) }
   }
 }

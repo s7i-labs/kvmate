@@ -1,0 +1,15 @@
+# No scripts and nothing from other sites. This also blocks any analytics Cloudflare might inject.
+/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Pictures change only when they're retaken: keep them a day, then check again in the background
+/screens/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/og.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# kit/release reads this to see which version is live
+/version.txt
+  Cache-Control: no-store

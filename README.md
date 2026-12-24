@@ -16,6 +16,9 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 | Start a pretend computer to connect to  | `just fake`  |
 | Draw the windows into build/pictures    | `just pictures` |
 | Format                                  | `just format` |
+| Check the website, or see it            | `just site-check`, `kit/site preview` |
+| Measure the App Store text              | `just store-check` |
+| Take the store and website pictures     | `just store-pictures` |
 
 `just fake` prints the sign-in for it. Connect to 127.0.0.1. `just fake --plain` has no encryption,
 and `just fake --consent` asks for a code.

@@ -1,0 +1,12 @@
+# The app's facts, for kit/site and the store text check. Nothing secret goes here.
+name = "KVMate"
+tagline = "Remote screen for Intel AMT"
+slug = "kvmate"
+bundle_id = "dev.s7i.kvmate"
+domain = "kvmate.s7i.dev"
+support_email = "admin@s7i.dev"           # the studio's public address
+category = "UTILITIES"
+price = "free"
+territories = ["USA"]                     # a suggestion, not decided by the owner yet
+
+[features]

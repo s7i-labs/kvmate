@@ -1,0 +1,1 @@
+kvm,homelab,server,bios,console,power,restart,sysadmin,out-of-band,headless,firmware,desktop,control

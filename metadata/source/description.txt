@@ -1,0 +1,30 @@
+See, control and power a computer from your Mac, even when its system won't start.
+
+KVMate connects to Intel AMT, the remote management built into many business computers with Intel vPro. AMT works below the operating system, so you can follow a restart, change BIOS settings, or turn on a computer that's off.
+
+SEE AND CONTROL
+• Each computer's screen opens in its own window or tab
+• Use your keyboard and mouse, with menus for keys such as Ctrl-Alt-Del, F1 to F12 and the Windows key
+• Paste text, and check it before it's typed
+• Copy or save a picture of the screen
+
+POWER
+• Turn a computer on, force it off or force it to restart
+• Start it straight into BIOS setup, where it allows that
+• Ask the system to shut down or restart properly, where the computer offers it
+• Every power action asks you first
+
+SAFE BY DESIGN
+• Connects straight from your Mac to the computer, with no relay or account
+• Uses encryption whenever the computer offers it, and asks before connecting without it
+• Remembers each computer's certificate and warns you if it changes
+• Keeps saved passwords in your Mac's Keychain
+• Do Not Disturb leaves a computer alone, for example during a BIOS update
+
+FOR AI ASSISTANTS, IF YOU WANT
+Turn on the built-in MCP server, and an assistant on your Mac can see a computer's screen and status. It can only look: it can't type, change power or see a password. It's off until you turn it on. What the assistant sees goes to the company that makes it.
+
+WHAT YOU NEED
+A computer with Intel AMT that has been set up in its BIOS setup, and a network that connects it to your Mac. Not every Intel computer has AMT, and the remote screen needs a model that supports it. No such computer nearby? Try the demo inside the app.
+
+Intel and Intel vPro are trademarks of Intel Corporation. KVMate isn't made or endorsed by Intel.
