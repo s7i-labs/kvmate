@@ -11,6 +11,8 @@
   --on-field: light-dark(#FFFFFF, #F4F6FA);
   --on-field-soft: light-dark(#D3DEF0, #C6D3E8);
   --accent: light-dark(#1F5C8F, #8FC3F0);
+  --signal: light-dark(#7FE0B0, #7FE0B0);
+  --on-signal: light-dark(#0E2A1E, #0E2A1E);
   --danger: light-dark(#B3261E, #FF9A90);
 }
 
@@ -70,45 +72,80 @@ li + li { margin-top: 0.75rem; }
 .guide p { margin: 0 0 0.85rem; }
 .menu { display: block; width: 100%; height: auto; margin-bottom: 0.85rem; border: 1px solid var(--hairline); border-radius: 8px; }
 
-/* Home page: wider than the policy. One column on phones, text beside the pictures from 56rem. */
-body.wide { max-width: 72rem; padding-inline: clamp(16px, 4vw, 3rem); }
-.app { padding-top: clamp(1.5rem, 5vh, 3.5rem); }
-.app > section + section { margin-top: clamp(4rem, 9vw, 7rem); }
-.app h2 { margin: 0; font-size: clamp(1.75rem, 3.2vw, 2.4rem); line-height: 1.1; letter-spacing: -0.022em; }
+/* Home page: bands across the whole window, with the words lined up at --edge */
+.home { max-width: none; padding: 0; --edge: max(16px, 4vw, (100vw - 72rem) / 2); }
+.band, .home footer { padding-inline: var(--edge); }
+.band { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+.raised { background: var(--paper-raised); }
+.home main { padding: 0; }
+.home h2 { margin: 0; max-width: 20em; font-size: clamp(1.75rem, 4vw, 2.75rem); line-height: 1.08; letter-spacing: -0.025em; }
+.home h3 { margin: 0 0 0.4rem; font-size: 1.125rem; line-height: 1.3; }
+.intro { max-width: 42rem; margin: 1rem 0 0; font-size: 1.125rem; }
+.small { max-width: 42rem; margin: 1.5rem 0 0; font-size: 0.9375rem; }
 
-/* The pictures bring their own corners and shadow */
-.window { display: block; width: 100%; height: auto; }
+/* The pictures bring their own corners. The hero's runs over the edge of its band. */
+.window { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 32px rgb(0 0 0 / 0.3)); }
 
-.hero { display: grid; gap: 3rem; align-items: center; }
-.hero .icon { display: block; width: clamp(72px, 18vw, 104px); height: auto; margin-bottom: 1.5rem; }
-.hero h1 { font-size: clamp(2.5rem, 6vw, 4rem); letter-spacing: -0.035em; line-height: 1.02; }
-.hero p { margin: 0; }
-.hero .subtitle { margin-top: 0.5rem; color: var(--ink); font-size: clamp(1.25rem, 2.2vw, 1.6rem); line-height: 1.3; }
-.hero .lede { margin-top: 1rem; max-width: 30rem; font-size: 1.2rem; }
-.hero .needs { margin-top: 0.75rem; font-size: 0.9rem; }
-
+.hero { background: var(--field); padding-inline: var(--edge); }
+.hero header { border: 0; }
+.hero .mark { color: var(--on-field); }
+.hero a { color: var(--on-field); }
+.pitch { padding-block: clamp(2rem, 4vw, 3rem) clamp(2.25rem, 4vw, 3rem); text-align: center; }
+.hero h1 { max-width: 15em; margin-inline: auto; color: var(--on-field); font-size: clamp(2.4rem, 6.4vw, 4.75rem); line-height: 1.02; letter-spacing: -0.035em; }
+.hero p { margin-inline: auto; color: var(--on-field-soft); }
+.hero strong { color: var(--on-field); }
+.hero .easy { margin-block: 1.25rem 0; color: var(--on-field); font-size: clamp(1.3rem, 2.6vw, 1.75rem); line-height: 1.25; }
+.hero .lede { max-width: 40rem; margin-block: 1rem 0; font-size: 1.125rem; line-height: 1.5; }
+.actions { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; justify-content: center; margin-block: 2rem 0; }
+.hero .button { padding: 0.8rem 1.5rem; border-radius: 999px; background: var(--signal); color: var(--on-signal); font-weight: 600; text-decoration: none; }
 /* A status, not a button: there's nothing to tap yet */
-.hero .soon { display: inline-block; margin-block: 1.75rem 1.25rem; padding: 0.6rem 1.2rem; border: 1px solid var(--accent); border-radius: 999px; }
+.hero .soon { color: var(--on-field); }
+.hero .needs { margin-block: 1.25rem 0; font-size: 0.9375rem; }
+.hero picture { display: block; position: relative; margin-bottom: calc(-1 * var(--over)); }
+.hero .window { max-width: 62rem; margin-inline: auto; }
+.home { --over: clamp(2.5rem, 9vw, 9rem); }
+.home main > :first-child { padding-top: calc(var(--over) + clamp(3.5rem, 8vw, 6rem)); }
 
-.steps { margin: 0; padding: 0; list-style: none; }
-.step { display: grid; gap: 1.75rem; align-items: center; margin-top: clamp(3rem, 7vw, 5rem); }
-/* No picture: the text takes the whole row */
-.step-text:only-child { grid-column: 1 / -1; }
-.step h3 { margin: 0 0 0.75rem; font-size: clamp(1.3rem, 2.4vw, 1.7rem); line-height: 1.2; }
-.step p { max-width: 32rem; margin: 0; font-size: 1.0625rem; }
+/* What you can do at each stage: a row, or a column on phones */
+.stages { display: grid; margin: 2.5rem 0 0; padding: 0; list-style: none; border-radius: 18px; overflow: hidden; background: var(--signal); }
+.stages li { margin: 0; padding: 1rem 1.25rem; }
+.stages h3 { margin: 0 0 0.2rem; color: var(--on-signal); font-size: 0.9375rem; font-weight: 400; }
+.stages p { margin: 0; color: var(--on-signal); font-size: 1.1875rem; font-weight: 600; line-height: 1.25; }
+
+.plan { display: grid; gap: 2rem 3rem; margin: 2.5rem 0 0; padding: 0; list-style: none; counter-reset: plan; }
+.plan li, .more li { margin: 0; }
+.plan li { padding-top: 1rem; border-top: 3px solid var(--accent); }
+.plan p, .more p { margin: 0; }
+.look { display: grid; gap: 2rem 3rem; align-items: center; margin-top: 3rem; }
+.look p { margin: 0; }
+.look p + h3 { margin-top: 1.5rem; }
+.home figure { margin: 0; }
+.home figure .menu { margin: 0; }
+.home figcaption { margin-top: 0.75rem; font-size: 0.9375rem; }
+
+.steps, .more { margin: 0; padding: 0; list-style: none; }
+.step { display: grid; gap: 2rem; align-items: center; margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.home .step h3 { margin-bottom: 0.75rem; font-size: clamp(1.4rem, 2.6vw, 1.85rem); line-height: 1.15; letter-spacing: -0.015em; }
+.step .window { max-width: 46rem; }
+.step:nth-child(even) .window { max-width: 30rem; margin-inline: auto; }
+.step p { max-width: 34rem; margin: 0; font-size: 1.0625rem; }
 .step p + p { margin-top: 0.85rem; }
+.more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 2rem 2.5rem; margin-top: clamp(3.5rem, 8vw, 6rem); padding-top: 2.5rem; border-top: 1px solid var(--hairline); }
 
-.private { display: grid; gap: 1rem 3rem; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: 20px; background: var(--field); }
-.private h2 { color: var(--on-field); }
-.private p { margin: 0; color: var(--on-field-soft); }
-.private p + p { margin-top: 0.85rem; }
-.private a { color: var(--on-field); }
-#check ~ p, .support p { max-width: 44rem; margin: 0.85rem 0 0; }
+.field { background: var(--field); }
+.field h2 { color: var(--on-field); }
+.field p { color: var(--on-field-soft); }
+.field a { color: var(--on-field); }
 
-@media (min-width: 48rem) { .private { grid-template-columns: 1fr 2fr; } }
+@media (min-width: 48rem) {
+  .plan { grid-template-columns: repeat(3, 1fr); }
+  .stages { grid-template-columns: repeat(5, 1fr); }
+  .stages li { padding: 1.5rem 1.25rem; }
+}
 
 @media (min-width: 56rem) {
-  .hero { grid-template-columns: 5fr 6fr; gap: clamp(2.5rem, 5vw, 5rem); }
-  .step { grid-template-columns: 1fr 1fr; gap: clamp(2.5rem, 6vw, 6rem); }
+  .look { grid-template-columns: 2fr 1fr; }
+  .step { grid-template-columns: 5fr 7fr; gap: clamp(2.5rem, 6vw, 5rem); }
+  .step:nth-child(even) { grid-template-columns: 1fr 1fr; }
   .step:nth-child(even) .step-text { order: 1; }
 }

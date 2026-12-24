@@ -3,77 +3,114 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="A free Mac app to see, control and power a computer with Intel AMT, even when its system won't start. It doesn't work without AMT. See how to check for it.">
+    <meta name="description" content="Your PC may already have a built-in KVM, called Intel AMT. KVMate is a free Mac app that makes it easy to use. It only works with computers that have AMT.">
     <meta name="color-scheme" content="light dark">
     <link rel="canonical" href="https://kvmate.s7i.dev/">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#16324F" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1C3D5F" media="(prefers-color-scheme: dark)">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="KVMate">
     <meta property="og:title" content="KVMate: a Mac remote for computers with Intel AMT">
-    <meta property="og:description" content="A free Mac app to see, control and power a computer with Intel AMT, even when its system won't start. It doesn't work without AMT. See how to check for it.">
+    <meta property="og:description" content="Your PC may already have a built-in KVM, called Intel AMT. KVMate is a free Mac app that makes it easy to use. It only works with computers that have AMT.">
     <meta property="og:url" content="https://kvmate.s7i.dev/">
     <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="KVMate: a Mac remote for computers with Intel AMT">
+    <meta property="og:image:alt" content="Your PC may already have a built-in KVM. KVMate makes it easy to use from your Mac, if it has Intel AMT">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="/style.css">
     <title>KVMate: a Mac remote for computers with Intel AMT</title>
   </head>
-  <body class="wide">
+  <body class="home">
     <!-- Describes only what's in the build people have, and must agree with the policy. Features: ../features/. -->
-    <header>
-      <a class="mark" href="/"><img src="/icon.svg" width="28" height="28" alt="">KVMate</a>
-      <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a></nav>
-    </header>
-    <main class="app">
-      <section class="hero" aria-labelledby="app-name">
-        <div>
-          <img class="icon" src="/icon.svg" width="104" height="104" alt="">
-          <h1 id="app-name">KVMate</h1>
-          <p class="subtitle">A Mac remote for computers with Intel&nbsp;AMT</p>
-          <p class="lede"><strong>It only works with computers that have Intel AMT</strong>, the remote control built into many business PCs. <a href="#check">Does yours have it?</a></p>
-          <p class="lede">If it does, you can see its screen, use its keyboard and mouse, and turn it on or off from your Mac, even when its system won't start.</p>
-          <!-- Once it's released, make this a link to the App Store page. -->
-          <p class="soon">Coming soon to the App Store</p>
-          <p class="needs">Free, with no account. For Mac with macOS 15 or later.</p>
-        </div>
-        <div class="hero-shots">
-          {{ picture screen | A computer's startup screen, with the HP logo, in a KVMate window, with the Keys and Power menus above it }}
-        </div>
+    <div class="hero">
+      <header>
+        <a class="mark" href="/"><img src="/icon.svg" width="28" height="28" alt="">KVMate</a>
+        <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a></nav>
+      </header>
+      <div class="pitch">
+        <h1>Your PC may already have a built-in KVM</h1>
+        <p class="easy">KVMate makes it easy to use from your Mac.</p>
+        <p class="lede">It's called <strong>Intel&nbsp;AMT</strong>, and many business PCs have it. It lets you use a PC's screen, keyboard and mouse from another computer, and turn it on or off, even when its system won't start. There's no extra box to buy.</p>
+        <p class="actions"><a class="button" href="#check">Check if your PC has AMT</a> <span class="soon">Coming soon to the App Store</span></p>
+        <p class="needs">It only works with computers that have AMT. Free, with no account. For Mac with macOS 15 or later.</p>
+      </div>
+      {{ picture screen | A PC's startup screen, with the HP logo, in a KVMate window on a Mac. Buttons above it send keys, select text, take a picture and change power }}
+    </div>
+    <main>
+      <section class="band" aria-labelledby="stages">
+        <h2 id="stages">Use it at every stage, even when it's stuck</h2>
+        <p class="intro">AMT is part of the computer's hardware, so it works before Windows or Linux starts, and when they don't.</p>
+        <ol class="stages">
+          <li><h3>It's off</h3><p>Turn it on</p></li>
+          <li><h3>It's starting</h3><p>Watch it start</p></li>
+          <li><h3>It's in BIOS setup</h3><p>Change its settings</p></li>
+          <li><h3>It's running</h3><p>See and control it</p></li>
+          <li><h3>It's stuck</h3><p>See why, restart it</p></li>
+        </ol>
+        <p class="small">AMT can answer while the computer is off, as long as it has power and a network cable.</p>
       </section>
 
-      <section aria-labelledby="check">
+      <section class="band raised" aria-labelledby="check">
         <h2 id="check">Does your computer have Intel AMT?</h2>
-        <p>AMT is remote control built into the hardware of many business PCs, mostly ones sold with Intel vPro. It works separately from Windows or Linux, so it answers even when they don't. KVMate can't add it to a computer that doesn't have it.</p>
-        <p><strong>To check,</strong> open the computer's BIOS setup, the settings menu you reach with a key as it starts. Look for Intel AMT or Active Management Technology. <a href="/setup">See where it is on an HP</a></p>
-        <p>A vPro sticker is a good sign, but not proof. If you're not sure, ask the maker about your exact model, and whether its AMT has the remote screen, called KVM.</p>
-        <p><strong>If it's there,</strong> you set it up once, at the computer. <a href="/setup">Follow the steps</a>. After that, your Mac only has to reach the computer over your network. AMT can answer while the computer is off, as long as it has power and a network cable.</p>
-        <p>No such computer yet? The app has a demo to look around in.</p>
+        <p class="intro">Mostly business desktops and laptops sold with Intel vPro do. KVMate can't add it to one that doesn't.</p>
+        <ol class="plan">
+          <li>
+            <h3>Look for it</h3>
+            <p>Open the computer's BIOS setup, the settings menu you reach with a key as it starts. Look for Intel AMT or Active Management Technology.</p>
+          </li>
+          <li>
+            <h3>Set it up once</h3>
+            <p>At the computer, choose a password for AMT and allow the remote screen. <a href="/setup">Follow the steps, with pictures</a></p>
+          </li>
+          <li>
+            <h3>Use it from your Mac</h3>
+            <p>KVMate can look for computers with AMT on your network, or you type the address.</p>
+          </li>
+        </ol>
+        <div class="look">
+        <figure>
+          <img class="menu" src="/setup/hp-options.jpeg" width="764" height="304" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked">
+          <figcaption>This is it on an HP desktop, under Advanced, Remote Management Options.</figcaption>
+        </figure>
+        <div>
+          <h3>Not sure?</h3>
+          <p>A vPro sticker is a good sign, but not proof. Ask the maker about your exact model, and whether its AMT has the remote screen, called KVM.</p>
+          <h3>No such computer yet?</h3>
+          <p>The app has a demo to look around in.</p>
+        </div>
+        </div>
       </section>
 
-      <section aria-labelledby="inside">
-        <h2 id="inside">What it does</h2>
+      <section class="band" aria-labelledby="inside">
+        <h2 id="inside">Made for the Mac</h2>
         <ul class="steps">
 {{ features }}
         </ul>
+        <ul class="more">
+          <li><h3>Every key you need</h3><p>Use your Mac's keyboard and mouse. The Keys menu has the rest, such as Ctrl-Alt-Del, F1 to F12 and the Windows key.</p></li>
+          <li><h3>Copy text off the screen</h3><p>Select an error message, even in BIOS setup, and copy it. Paste works too, and you see the text before it's typed.</p></li>
+          <li><h3>A text console</h3><p>For Linux servers and other systems that use the serial port.</p></li>
+          <li><h3>See what's inside</h3><p>Model, serial number, processor, memory and disks, and what the hardware recorded, such as a failed start.</p></li>
+          <li><h3>Shortcuts and Siri</h3><p>Turn a computer on or open its screen from Shortcuts, Spotlight, Siri or the menu bar.</p></li>
+          <li><h3>Do Not Disturb</h3><p>Updating the BIOS? KVMate leaves that computer alone until you say so.</p></li>
+          <li><h3>Coming from MeshCommander?</h3><p>Import your list of computers. You type the passwords again.</p></li>
+          <li><h3>Settings for AMT itself</h3><p>Change its passwords, accounts and network. They're kept apart under Danger, because a mistake can lock you out.</p></li>
+        </ul>
       </section>
 
-      <section class="private" aria-labelledby="private">
+      <section class="band field" aria-labelledby="private">
         <h2 id="private">Between you and your computer</h2>
-        <div>
-          <p>KVMate connects straight from your Mac to your computer. We run no server for it, so your screens and passwords never reach us. Saved passwords stay in your Mac's Keychain. The app has no analytics, ads or tracking.</p>
-          <p><a href="/privacy">Read the privacy policy</a></p>
-        </div>
+        <p class="intro">KVMate connects straight from your Mac to your computer. We run no server for it, so your screens and passwords never reach us. Saved passwords stay in your Mac's Keychain. The app has no analytics, ads or tracking.</p>
+        <p><a href="/privacy">Read the privacy policy</a></p>
       </section>
 
-      <section class="support" aria-labelledby="support">
+      <section class="band" aria-labelledby="support">
         <h2 id="support">Support</h2>
-        <p>For help, or to tell us what isn't working, email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>. Say what happened, which macOS version and which computer you have, and its AMT version if the app shows it. Please don't send passwords.</p>
-        <p>The app's Help menu covers connecting for the first time, the question about trusting a computer, and a black screen.</p>
+        <p class="intro">For help, or to tell us what isn't working, email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>. Say what happened, which macOS version and which computer you have, and its AMT version if the app shows it. Please don't send passwords.</p>
+        <p class="intro">The app's Help menu covers connecting for the first time, the question about trusting a computer, and a black screen.</p>
       </section>
     </main>
     <footer>

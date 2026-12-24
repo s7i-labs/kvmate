@@ -53,6 +53,7 @@ final class StorePictureTests: XCTestCase {
     amt.withState {
       $0.version = "16.1.42.2872"
       $0.objects["AMT_GeneralSettings"] = [("HostName", "")]
+      $0.objects["IPS_ScreenSettingData"] = [("IsActive", "true")]
     }
     let suite = "StorePictureTests-\(UUID().uuidString)"
     let settings = UserDefaults(suiteName: suite)!
@@ -75,12 +76,6 @@ final class StorePictureTests: XCTestCase {
     try await wait { model.phase == .connected && model.status.power == .on }
 
     for (look, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-      // It ends before the features, which weren't seen on the real one
-      model.host = "homelab"
-      let status = try await photograph(
-        MainView(library: library), CGSize(width: 760, height: 440), appearance)
-      attach(status, "status-\(look)")
-
       model.host = "127.0.0.1"
       let screen = model.screen
       let console = try await photograph(
@@ -92,6 +87,11 @@ final class StorePictureTests: XCTestCase {
         try await self.wait { screen.image?.width == real.width }
       }
       attach(console, "screen-\(look)")
+
+      // After the screen, so that it has a picture of it
+      let status = try await photograph(
+        MainView(library: library), CGSize(width: 760, height: 440), appearance)
+      attach(status, "status-\(look)")
 
       let server = AssistantServer(
         tools: AssistantTools(library: library), settings: settings, passwords: NoPasswords(),
