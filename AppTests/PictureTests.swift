@@ -80,6 +80,11 @@ final class PictureTests: XCTestCase {
     try await draw(
       ConsoleWindow(model: model, console: model.console).frame(width: 700, height: 420),
       "14-console"
+    ) { model.console.phase == .live && !model.console.isSilent }
+    amt.withState { $0.consoleIsSilent = true }
+    try await draw(
+      ConsoleWindow(model: model, console: model.console).frame(width: 681, height: 396),
+      "16-silent-console"
     ) { model.console.phase == .live }
     try await draw(
       ScreenWindow(model: model, screen: model.screen).frame(width: 900, height: 520), "4-screen"

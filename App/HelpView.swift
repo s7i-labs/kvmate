@@ -57,10 +57,13 @@ struct HelpView: View {
     ),
     (
       "Text console",
-      "This shows text that the computer sends to its serial port, which AMT carries over the "
-        + "network (Serial over LAN). It stays empty until the system uses that port. On Linux, "
-        + "add console=ttyS4,115200 to the kernel's options and turn on a login there. The number "
-        + "after ttyS differs between computers."
+      """
+      This shows text that the computer sends to its serial port, which AMT carries over the network (Serial over LAN). It's a way in when SSH isn't working, such as after a wrong network setting, and it can show Linux starting up. It stays empty until the system uses that port. On Linux, run these on the computer itself:
+      1. Find AMT's port with sudo dmesg | grep ttyS. It's usually ttyS4, on the line with 00:16.3.
+      2. Turn on a login there with sudo systemctl enable --now serial-getty@ttyS4, using your port's name.
+      3. Press Return in the console.
+      To see Linux start up too, add console=tty0 console=ttyS4,115200 to the kernel's options.
+      """
     ),
     (
       "Hardware and events",

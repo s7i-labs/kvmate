@@ -100,7 +100,9 @@ final class FakeScreen: @unchecked Sendable {
       guard buffer[0] == 0x27 else { return fail() }
       stage = .console
       send([0x29] + [UInt8](repeating: 0, count: 9))
-      sendText(Array("\u{1B}[32mfake\u{1B}[0m login: ".utf8))
+      if !amt.withState({ $0.consoleIsSilent }) {
+        sendText(Array("\u{1B}[32mfake\u{1B}[0m login: ".utf8))
+      }
       return 14
     case .console:
       guard buffer.count >= 8 else { return nil }

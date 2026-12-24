@@ -7,6 +7,8 @@ import Observation
 final class ConsoleModel {
   private(set) var phase = SessionPhase.idle
   private(set) var terminal = Terminal()
+  /// Nothing has arrived yet. Most systems send nothing until they're set up to.
+  private(set) var isSilent = true
   /// Text waiting for the person to agree that it's sent
   var textToType: String?
 
@@ -21,6 +23,7 @@ final class ConsoleModel {
   func start(connect: @escaping Connect) {
     stop()
     terminal = Terminal()
+    isSilent = true
     self.connect = connect
     phase = .connecting
     open()
@@ -69,6 +72,7 @@ final class ConsoleModel {
       attempt = 0
       phase = .live
     case .text(let bytes):
+      isSilent = false
       let answer = terminal.receive(bytes)
       if !answer.isEmpty { send(answer) }
     case .closed(let error):

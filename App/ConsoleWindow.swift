@@ -3,6 +3,9 @@ import SwiftUI
 
 struct ConsoleWindow: View {
   static let id = "console"
+  static let explanation =
+    "Shows text from the computer's serial port, such as a Linux login. The computer's system has "
+    + "to be set up for it first: see KVMate Help."
   static let textSizes = 10.0...28.0
 
   let model: ComputerModel
@@ -10,6 +13,7 @@ struct ConsoleWindow: View {
   @State private var asking: PowerAction?
   @AppStorage("consoleTextSize") private var textSize = 13.0
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.openWindow) private var openWindow
 
   var body: some View {
     let size = ConsoleView.size(for: textSize)
@@ -23,6 +27,7 @@ struct ConsoleWindow: View {
           model: model, phase: console.phase, purpose: .console,
           open: model.openConsole)
       }
+      .overlay { if console.phase == .live, console.isSilent { silence } }
       .toolbar { toolbar }
       .navigationTitle("\(model.title) – Text Console")
       .navigationSubtitle(subtitle)
@@ -42,6 +47,20 @@ struct ConsoleWindow: View {
         if model.phase == .connected { model.windowOpened(.console) }
       }
       .onDisappear { model.windowClosed(.console) }
+  }
+
+  private var silence: some View {
+    VStack(spacing: 10) {
+      Text("Connected, but the computer hasn't sent any text").font(.headline)
+      Text(
+        "Press Return to see if something answers. If nothing does, its system has to be set to "
+          + "use the serial port first. Help has the steps for Linux.")
+      Button("Open Help") { openWindow(id: HelpView.window) }
+    }
+    .multilineTextAlignment(.center)
+    .padding(24)
+    .frame(maxWidth: 420)
+    .floating(cornerRadius: 16)
   }
 
   private var subtitle: String {

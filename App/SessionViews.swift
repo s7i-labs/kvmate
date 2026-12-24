@@ -67,6 +67,20 @@ struct SessionOverlay: View {
   }
 }
 
+/// Black on white. The system's own buttons follow the window's look, not the dark panel's.
+private struct FloatingButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .foregroundStyle(.black)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 5)
+      .background(.white.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
+      .opacity(isEnabled ? 1 : 0.5)
+  }
+}
+
 struct EncryptionItem: ToolbarContent {
   let model: ComputerModel
 
@@ -88,13 +102,15 @@ struct EncryptionItem: ToolbarContent {
 }
 
 extension View {
-  /// For messages that float over a remote screen or console, which are mostly dark
+  /// For messages that float over a remote screen or console: white on dark, whatever is behind
   @ViewBuilder func floating(cornerRadius: CGFloat) -> some View {
+    let shape = RoundedRectangle(cornerRadius: cornerRadius)
+    let panel = buttonStyle(FloatingButtonStyle()).foregroundStyle(.white).background(
+      .black.opacity(0.7), in: shape)
     if #available(macOS 26, *) {
-      glassEffect(in: .rect(cornerRadius: cornerRadius)).environment(\.colorScheme, .dark)
+      panel.glassEffect(in: shape).environment(\.colorScheme, .dark)
     } else {
-      background(.regularMaterial, in: .rect(cornerRadius: cornerRadius))
-        .environment(\.colorScheme, .dark)
+      panel.environment(\.colorScheme, .dark)
     }
   }
 

@@ -21,6 +21,8 @@ public final class FakeAMT: @unchecked Sendable {
     public var eventPages = FakeAMT.defaultEvents
     /// Added to the time that AMT's clock shows
     public var clockOffset = 0
+    /// Nothing uses the serial port
+    public var consoleIsSilent = false
     /// What was typed on the text console
     public var consoleInput: [UInt8] = []
     /// Methods that fail, and how

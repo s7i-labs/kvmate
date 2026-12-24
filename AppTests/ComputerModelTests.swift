@@ -289,7 +289,9 @@ final class ComputerModelTests: XCTestCase {
     let model = try await connected()
     model.openConsole()
     func first() -> String { String(model.console.terminal.screen[0].map(\.character)) }
+    XCTAssertTrue(model.console.isSilent)
     try await wait("the greeting") { first().hasPrefix("fake login: ") }
+    XCTAssertFalse(model.console.isSilent)
     model.console.type("me\n")
     try await wait("the echo") { first().hasPrefix("fake login: me") }
     XCTAssertEqual(amt.withState { $0.consoleInput }, Array("me\r".utf8))

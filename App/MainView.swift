@@ -372,6 +372,7 @@ struct StatusView: View {
           if model.isWorking { ProgressView().controlSize(.small) }
           if status.consoleReady {
             Button("Open Text Console") { openWindow(id: ConsoleWindow.id, value: model.id) }
+              .help(ConsoleWindow.explanation)
           }
           if status.screenReady {
             Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
@@ -397,6 +398,7 @@ struct StatusView: View {
             // Nil when this AMT has none
             if !status.consoleReady, status.serialOverLAN != nil {
               Button("Turn On…") { asksToEnableConsole = true }.disabled(model.isWorking)
+                .help(ConsoleWindow.explanation)
             }
           }
         }
