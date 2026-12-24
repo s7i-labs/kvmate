@@ -1,7 +1,8 @@
 # The website: kvmate.s7i.dev
 
 A home page (`/`, also the App Store support page), how to set up AMT (`/setup`) and the privacy policy (`/privacy`). No scripts and no trackers: the
-header in `public/_headers` blocks both. **It isn't online yet.** Publishing it is the owner's decision.
+header in `public/_headers` blocks both. It's online. To publish a change, once the owner says yes: `npm ci`,
+then `npx wrangler deploy`, in this folder.
 
 `pages/` has the pages, `features/` the parts of the home page and `../policy/` the points of the policy. When the app
 changes what it saves or sends, change `../policy/` in the same commit, and the date in `pages/privacy.html`.
