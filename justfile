@@ -49,7 +49,12 @@ computer *options: generate
 # KVMate's connections against `just computer --plain`, which has to be running
 computer-check: generate
     rm -rf build/computer-check.xcresult
-    TEST_RUNNER_REAL_COMPUTER=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests -parallel-testing-enabled NO -resultBundlePath build/computer-check.xcresult -quiet
+    TEST_RUNNER_REAL_COMPUTER=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath build/computer-check.xcresult -quiet
+
+# The same with `just computer --plain --disk` and an OpenWrt image, using its serial login
+openwrt-check: generate
+    rm -rf build/computer-check.xcresult
+    TEST_RUNNER_REAL_COMPUTER=openwrt xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests/testOpenWrt -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath build/computer-check.xcresult -quiet
 
 # Draws the windows into build/pictures, in light and dark
 pictures: generate

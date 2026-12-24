@@ -45,6 +45,7 @@ final class RealComputerTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(50))
     }
     XCTFail("Waited for: \(what)")
+    throw CancellationError()
   }
 
   private func openScreen(_ pictureLimit: Int = PictureLimit.large) -> (ScreenConnection, Seen) {
@@ -119,5 +120,58 @@ final class RealComputerTests: XCTestCase {
     console.start()
     defer { console.stop() }
     try await wait("setup as text") { text.words.contains("Boot Manager") }
+  }
+
+  /// With OpenWrt on its disk: a login on the serial port, the same system on the screen, and
+  /// turning itself off
+  func testOpenWrt() async throws {
+    try XCTSkipUnless(ProcessInfo.processInfo.environment["REAL_COMPUTER"] == "openwrt")
+    let client = try client()
+    try await client.perform(.forceRestart)
+    try await Task.sleep(for: .seconds(1))
+    let text = Seen()
+    let console = ConsoleConnection(host: "127.0.0.1", credentials: credentials) { text.add($0) }
+    console.start()
+    defer { console.stop() }
+    let (screen, seen) = openScreen()
+    defer { screen.stop() }
+    defer {
+      let log = XCTAttachment(string: text.words)
+      log.name = "serial"
+      log.lifetime = .keepAlways
+      add(log)
+    }
+    try await wait("the system on the serial port", for: 40) {
+      text.words.contains("press Enter to activate")
+    }
+    console.send([13])
+    try await wait("a prompt") { text.words.contains("root@") }
+    // The shell sets up the port just then, and input is lost meanwhile, as on real ones. The
+    // network's messages are over by then too.
+    try await Task.sleep(for: .seconds(4))
+    console.send(Array("echo $((6*7))-$(uname -m)\r".utf8))
+    try await wait("an answer") { text.words.contains("42-aarch64") }
+
+    // A long paste arrives whole
+    let words = (100..<150).map { "word\($0)" }.joined(separator: " ")
+    console.send(Array("echo \(words) | wc -w -c\r".utf8))
+    try await wait("all of the paste") {
+      text.words.contains(/50 +400/)
+    }
+
+    // The keyboard goes to the screen's own login
+    screen.press([Key.enter])
+    try await Task.sleep(for: .seconds(2))
+    screen.type("uname -a; echo \"Typed_OK\" > /tmp/from-screen\n".compactMap(Key.typing))
+    try await Task.sleep(for: .seconds(2))
+    keep(seen, "openwrt")
+    console.send(Array("cat /tmp/from-screen\r".utf8))
+    try await wait("what was typed on the screen") { text.words.contains("Typed_OK") }
+
+    // This image does nothing when the power button is pressed, so its own command turns it off
+    console.send(Array("poweroff\r".utf8))
+    try await wait("the computer to turn off", for: 30) {
+      try await client.status().power == .off
+    }
   }
 }

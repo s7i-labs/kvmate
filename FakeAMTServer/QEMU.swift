@@ -176,8 +176,20 @@ final class QEMU: Machine, @unchecked Sendable {
   // MARK: Input
 
   func send(key: UInt32, down: Bool) {
-    queue.async { [self] in display?.send(key: key, down: down) }
+    queue.async { [self] in
+      let shift: UInt32 = 0xFFE1
+      if key == shift || key == shift + 1 { shiftIsDown = down }
+      // AMT presses Shift itself for characters that need it, and QEMU leaves that to the viewer
+      let needsShift = down && !shiftIsDown && Self.shifted.contains(key)
+      if needsShift { display?.send(key: shift, down: true) }
+      display?.send(key: key, down: down)
+      if needsShift { display?.send(key: shift, down: false) }
+    }
   }
+
+  private var shiftIsDown = false
+  private static let shifted = Set(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ~!@#$%^&*()_+{}|:\"<>?".unicodeScalars.map(\.value))
 
   func movePointer(x: Int, y: Int, buttons: UInt8) {
     queue.async { [self] in display?.movePointer(x: x, y: y, buttons: buttons) }
