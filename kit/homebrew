@@ -1,0 +1,89 @@
+#!/bin/bash
+# Makes the KVMate that Homebrew installs: signed with Developer ID, in a disk image, with its cask.
+#
+#   kit/homebrew build      app, disk image and cask, into build/homebrew. Nothing leaves this Mac
+#   kit/homebrew notarize   sends the disk image to Apple's notary service, staples the answer and updates the cask
+#   kit/homebrew publish    puts the disk image on a release of s7i-labs/homebrew-tap, then the cask and README line
+#
+# Ask the owner before notarize and publish. Run inside `nix develop`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+out=build/homebrew
+dmg=$out/KVMate-$version.dmg
+tap=s7i-labs/homebrew-tap
+
+cask() {
+  cat >"$out/kvmate.rb" <<EOF
+cask "kvmate" do
+  version "$version"
+  sha256 "$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
+
+  url "https://github.com/$tap/releases/download/kvmate-#{version}/KVMate-#{version}.dmg",
+      verified: "github.com/$tap/"
+  name "KVMate"
+  desc "Screen, keyboard and power of computers with Intel AMT"
+  homepage "https://kvmate.s7i.dev/"
+
+  livecheck do
+    url :url
+    regex(/^kvmate[._-]v?(\d+(?:\.\d+)+)\$/i)
+    strategy :github_releases
+  end
+
+  depends_on macos: :sequoia
+
+  app "KVMate.app"
+
+  zap trash: [
+    "~/Library/Application Scripts/dev.s7i.kvmate",
+    "~/Library/Containers/dev.s7i.kvmate",
+  ]
+end
+EOF
+}
+
+case "${1:-}" in
+build)
+  rm -rf "$out"
+  mkdir -p "$out/image"
+  xcodegen generate --quiet
+  xcodebuild archive -project KVMate.xcodeproj -scheme KVMate -destination 'generic/platform=macOS' \
+    -derivedDataPath build/homebrew-derived -archivePath "$out/KVMate.xcarchive" \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS=--timestamp -quiet
+  ditto "$out/KVMate.xcarchive/Products/Applications/KVMate.app" "$out/image/KVMate.app"
+  codesign --verify --strict --deep "$out/image/KVMate.app"
+  ln -s /Applications "$out/image/Applications"
+  hdiutil create -quiet -volname KVMate -srcfolder "$out/image" -format ULFO -fs HFS+ "$dmg"
+  codesign --sign "Developer ID Application" --timestamp "$dmg"
+  cask
+  echo "$dmg, not notarized yet"
+  ;;
+notarize)
+  asc --profile s7i notarization submit --file "$dmg" --wait
+  xcrun stapler staple "$dmg"
+  spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+  cask
+  ;;
+publish)
+  xcrun stapler validate "$dmg"
+  gh release create "kvmate-$version" "$dmg" --repo "$tap" --title "KVMate $version" --notes "KVMate $version for macOS 15 or later."
+  copy=$(mktemp -d)
+  gh repo clone "$tap" "$copy" -- --quiet --depth 1
+  cp "$out/kvmate.rb" "$copy/Casks/kvmate.rb"
+  grep -q '^| `kvmate`' "$copy/README.md" || python3 - "$copy/README.md" <<'EOF'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text().split("\n")
+last = max(n for n, line in enumerate(lines) if line.startswith("| `"))
+lines.insert(last + 1, "| `kvmate` | KVMate, a Mac remote for computers with Intel AMT | Installs `KVMate.app`. Needs macOS 15 (Sequoia) or later. Signed and notarized by S7I Labs. |")
+path.write_text("\n".join(lines))
+EOF
+  git -C "$copy" add -A
+  git -C "$copy" -c commit.gpgsign=false commit --quiet -m "kvmate $version"
+  git -C "$copy" -c credential.helper= -c credential.helper='!gh auth git-credential' push --quiet
+  ;;
+*)
+  sed -n '2,9p' "$0" && exit 2
+  ;;
+esac

@@ -34,7 +34,10 @@
         <h1>Your PC may already have a built-in KVM</h1>
         <p class="easy">KVMate makes it easy to use from your Mac.</p>
         <p class="lede">It's called <strong>Intel&nbsp;AMT</strong>, and many business PCs have it. It lets you use a PC's screen, keyboard and mouse from another computer, and turn it on or off, even when its system won't start. There's no KVM box to buy.</p>
-        <p class="actions"><a class="button" href="#check">Check if your PC has AMT</a> <span class="soon">Coming soon to the App Store</span></p>
+        <!-- No copy button, because the site has no scripts: one click selects the whole command -->
+        <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
+        <p class="needs">Paste it into Terminal. It needs <a href="https://brew.sh">Homebrew</a>, or <a href="https://github.com/s7i-labs/homebrew-tap/releases">download the app</a> yourself. Coming soon to the App Store.</p>
+        <p class="actions"><a class="button" href="#check">Check if your PC has AMT</a></p>
         <p class="needs">It only works with computers that have AMT. Free, with no account. For Mac with macOS 15 or later.</p>
       </div>
       {{ picture screen | A PC's startup screen, with the HP logo, in a KVMate window on a Mac. Buttons above it send keys, select text, take a picture and change power }}
@@ -67,7 +70,7 @@
           </li>
           <li>
             <h3>Use it from your Mac</h3>
-            <p>KVMate can look for computers with AMT on your network, or you type the address.</p>
+            <p>Install KVMate. It can look for computers with AMT on your network, or you type the address.</p>
           </li>
         </ol>
         <div class="look">

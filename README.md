@@ -17,6 +17,7 @@ You need a Mac with Xcode, and Nix. Start with `nix develop`, then:
 | Draw the windows into build/pictures    | `just pictures` |
 | Format                                  | `just format` |
 | Check the website, or see it            | `just site-check`, `kit/site preview` |
+| Build what Homebrew installs            | `kit/homebrew build` |
 | Measure the App Store text              | `just store-check` |
 | Take the store and website pictures     | `just store-pictures` |
 
