@@ -30,6 +30,12 @@ What comes next is in [docs/PLAN.md](docs/PLAN.md).
 
 `project.yml` makes the Xcode project. The name and the app ID are placeholders until the owner decides.
 
+## Assistants
+
+The app has an MCP server for assistants on this Mac: `screenshot`, `wait_for_screen` and `status`, which only look.
+Turn it on in Settings, which also has the command for Claude Code. `AssistantTools` is what they can do, and
+`AssistantServer` is who gets in.
+
 ## Limits today
 
 - **Encryption depends on the computer.** The app uses it whenever it's offered, and firmware 16.1 and later

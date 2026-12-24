@@ -1,3 +1,5 @@
+import Foundation
+
 /// The remote screen's pixels, as 0xFFRRGGBB
 public struct Framebuffer: Sendable, Equatable {
   public let width: Int
@@ -16,6 +18,30 @@ public struct Framebuffer: Sendable, Equatable {
     self.width = width
     self.height = height
     self.pixels = pixels
+  }
+
+  /// Whether more changed than a blinking text cursor would
+  public func differs(from other: Framebuffer) -> Bool {
+    guard width == other.width, height == other.height else { return true }
+    return pixels.withUnsafeBufferPointer { mine in
+      other.pixels.withUnsafeBufferPointer { theirs in
+        guard let mine = mine.baseAddress, let theirs = theirs.baseAddress else { return false }
+        if mine == theirs { return false }
+        var (top, left, right) = (Int?.none, width, 0)
+        for y in 0..<height {
+          let (a, b) = (mine + y * width, theirs + y * width)
+          if memcmp(a, b, width * 4) == 0 { continue }
+          top = top ?? y
+          if y - top! >= 32 { return true }
+          for x in 0..<width where a[x] != b[x] {
+            left = min(left, x)
+            right = max(right, x)
+          }
+          if right - left >= 16 { return true }
+        }
+        return false
+      }
+    }
   }
 
   public subscript(x: Int, y: Int) -> UInt32 { pixels[y * width + x] }

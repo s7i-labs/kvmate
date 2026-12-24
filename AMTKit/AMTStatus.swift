@@ -37,6 +37,8 @@ public struct AMTStatus: Equatable, Sendable {
   public var consentRequired: Bool?
   public var redirectionPort: Bool?
   public var remoteScreen: Bool?
+  /// Whether anyone has the remote screen open, this app included
+  public var screenInUse: Bool?
   public var serialOverLAN: Bool?
   public var storageRedirection: Bool?
   public var canBootToSetup: Bool?

@@ -51,6 +51,12 @@ final class PictureTests: XCTestCase {
     try await draw(TypeTextSheet(screen: model.screen, text: "ls -l\ncafé"), "5-type")
     try await draw(ConsentSheet(model: model) {}, "6-consent")
     try await draw(HelpView().frame(width: 560, height: 700), "7-help")
+    let server = AssistantServer(
+      tools: AssistantTools(library: library), settings: settings, passwords: NoPasswords(),
+      port: 0)
+    server.turnOn()
+    try await draw(SettingsView(server: server), "9-settings")
+    server.turnOff()
     library.showDemo()
     let demo = try XCTUnwrap(library[Computer.demoID])
     try await wait { demo.phase == .connected }

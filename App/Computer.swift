@@ -12,6 +12,8 @@ struct Computer: Codable, Equatable, Identifiable {
   /// What was settled about encryption: a certificate's fingerprint, "system" for one that the
   /// Mac trusts by itself, or "plain" for none
   var trust: String?
+  /// The app leaves the computer alone. Optional, since earlier versions didn't save it.
+  var doNotDisturb: Bool?
 
   var isDemo: Bool { id == Self.demoID }
 

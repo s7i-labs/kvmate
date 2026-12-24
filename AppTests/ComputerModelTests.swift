@@ -277,7 +277,7 @@ final class ComputerModelTests: XCTestCase {
     }
     let model = try await connected()
     model.openScreen()
-    model.closeScreen()
+    model.windowClosed()
     try await wait("the end of the request") {
       amt.withState { $0.calls.contains("CancelOptIn IPS_OptInService") }
     }

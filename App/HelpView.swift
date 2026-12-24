@@ -37,6 +37,16 @@ struct HelpView: View {
         + "The Force actions cut the computer off at once, and unsaved work is lost."
     ),
     (
+      "Do Not Disturb",
+      "Turn this on before a BIOS or firmware update. The app then doesn't contact the computer "
+        + "at all until you turn it off."
+    ),
+    (
+      "Assistants",
+      "In Settings you can let an assistant on this Mac, such as Claude Code, see your "
+        + "computers' screens and status. It can only look."
+    ),
+    (
       "A black screen",
       "Many computers draw nothing when no display is connected. Connect one, or a small plug "
         + "that acts as one. If the display is only asleep, press a key."

@@ -27,17 +27,17 @@ private struct FileItems: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Button("New Computer") {
+    Button("New Computer", systemImage: "plus") {
       openWindow(id: MainView.window)
       library.add()
     }
     .keyboardShortcut("n")
-    Button("Open Demo") {
+    Button("Open Demo", systemImage: "play.desktopcomputer") {
       openWindow(id: MainView.window)
       library.showDemo()
     }
     Divider()
-    Button("Save Screenshot…") { screen?.savePicture() }
+    Button("Save Screenshot…", systemImage: "camera") { screen?.savePicture() }
       .keyboardShortcut("s")
       .disabled(screen?.image == nil)
   }
@@ -47,7 +47,7 @@ private struct SizeItem: View {
   @FocusedValue(\.screen) private var screen
 
   var body: some View {
-    Button("Actual Size") { screen?.showActualSize() }
+    Button("Actual Size", systemImage: "1.magnifyingglass") { screen?.showActualSize() }
       .keyboardShortcut("1")
       .disabled(screen?.image == nil)
     Divider()
@@ -63,13 +63,13 @@ private struct ComputerItems: View {
 
   var body: some View {
     if let model, model.phase == .connected {
-      Button("Disconnect") { model.disconnect() }.keyboardShortcut("k")
+      Button("Disconnect", systemImage: "xmark.circle") { model.disconnect() }.keyboardShortcut("k")
     } else {
-      Button("Connect") { model?.connect() }
+      Button("Connect", systemImage: "bolt.horizontal") { model?.connect() }
         .keyboardShortcut("k")
         .disabled(model?.canConnect != true)
     }
-    Button("Open Remote Screen") {
+    Button("Open Remote Screen", systemImage: "display") {
       if let model { openWindow(id: ScreenWindow.id, value: model.id) }
     }
     .keyboardShortcut("o")
@@ -77,17 +77,19 @@ private struct ComputerItems: View {
     Divider()
     if let screen {
       ViewOnlyToggle(screen: screen).keyboardShortcut("l")
-      Menu("Send Keys") { KeyItems(screen: screen) }.disabled(!screen.acceptsInput)
+      Menu("Send Keys", systemImage: "keyboard") { KeyItems(screen: screen) }.disabled(
+        !screen.acceptsInput)
     } else {
-      Menu("Send Keys") {}.disabled(true)
+      Menu("Send Keys", systemImage: "keyboard") {}.disabled(true)
     }
     if let model, let asking {
       PowerMenu(model: model, asking: asking)
     } else {
-      Menu("Power") {}.disabled(true)
+      Menu("Power", systemImage: "power") {}.disabled(true)
     }
+    if let model { DoNotDisturbToggle(model: model) }
     Divider()
-    Button("Remove…") {
+    Button("Remove…", systemImage: "trash") {
       openWindow(id: MainView.window)
       library.removing = model
     }
@@ -135,8 +137,10 @@ private struct HelpItems: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Button("AMT Remote Help") { openWindow(id: HelpView.window) }
-      .keyboardShortcut("?")
+    Button("AMT Remote Help", systemImage: "questionmark.circle") {
+      openWindow(id: HelpView.window)
+    }
+    .keyboardShortcut("?")
     Button("Acknowledgements") { openWindow(id: AcknowledgementsView.window) }
   }
 }

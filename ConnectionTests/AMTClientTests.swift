@@ -26,6 +26,7 @@ final class AMTClientTests: XCTestCase {
     expected.consentRequired = false
     expected.redirectionPort = true
     expected.remoteScreen = true
+    expected.screenInUse = false
     expected.serialOverLAN = true
     expected.storageRedirection = true
     expected.canBootToSetup = true
@@ -81,6 +82,14 @@ final class AMTClientTests: XCTestCase {
       XCTAssertEqual(
         calls, ["RequestPowerStateChange CIM_PowerManagementService", "power \(state)"])
     }
+  }
+
+  func testNetwork() async throws {
+    var link = try await client().network()
+    XCTAssertEqual(link, NetworkLink(isUp: true, bitsPerSecond: 2_500_000_000))
+    amt.withState { $0.objects = [:] }
+    link = try await client().network()
+    XCTAssertEqual(link, NetworkLink())
   }
 
   func testConsent() async throws {

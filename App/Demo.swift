@@ -24,6 +24,7 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.consentRequired = false
     status.redirectionPort = true
     status.remoteScreen = true
+    status.screenInUse = lock.withLock { !screens.isEmpty }
     status.serialOverLAN = false
     status.storageRedirection = false
     status.canBootToSetup = true
@@ -31,6 +32,10 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.canRestart = true
     status.activeDisplays = 1
     return status
+  }
+
+  func network() async throws -> NetworkLink {
+    NetworkLink(isUp: true, bitsPerSecond: 1_000_000_000)
   }
 
   func perform(_ action: PowerAction) async throws {

@@ -57,6 +57,10 @@ final class ComputerModel: Identifiable {
   private var credentials: Credentials?
   private var connecting: Task<Void, Never>?
   private var refreshing: Task<Void, Never>?
+  private var windowIsOpen = false
+  /// An assistant looked at the screen in the last minute
+  private(set) var assistantIsLooking = false
+  private var looking: Task<Void, Never>?
 
   init(
     computer: Computer, passwords: any PasswordStore, ports: AMTPorts = AMTPorts(),
@@ -80,8 +84,27 @@ final class ComputerModel: Identifiable {
   }
 
   var canConnect: Bool {
-    phase == .signedOut
+    phase == .signedOut && !doNotDisturb
       && (computer.isDemo || !address.isEmpty && !username.isEmpty && !password.isEmpty)
+  }
+
+  /// Everything that takes a person is settled: the password is saved and the certificate trusted
+  var canConnectUnattended: Bool {
+    guard canConnect else { return false }
+    return computer.isDemo
+      || computer.trust != nil && passwordIsSaved && host == computer.host
+        && username == computer.username
+  }
+
+  // MARK: Do Not Disturb
+
+  /// While it's on, the app doesn't contact the computer at all, such as during a BIOS update
+  var doNotDisturb: Bool {
+    get { computer.doNotDisturb == true }
+    set {
+      save { $0.doNotDisturb = newValue }
+      if newValue { disconnect() }
+    }
   }
 
   // MARK: What is saved
@@ -203,6 +226,8 @@ final class ComputerModel: Identifiable {
   func disconnect() {
     connecting?.cancel()
     refreshing?.cancel()
+    looking?.cancel()
+    assistantIsLooking = false
     screen.stop()
     consent = nil
     client = nil
@@ -251,6 +276,8 @@ final class ComputerModel: Identifiable {
       if client === self.client, !(error is CancellationError) { isStale = true }
     }
   }
+
+  func network() async -> NetworkLink? { try? await client?.network() }
 
   func perform(_ action: PowerAction) async {
     await change { try await $0.perform(action) }
@@ -330,8 +357,26 @@ final class ComputerModel: Identifiable {
     }
   }
 
-  func closeScreen() {
+  func windowOpened() {
+    windowIsOpen = true
+    if screen.phase == .idle { openScreen() }
+  }
+
+  func windowClosed() {
+    windowIsOpen = false
     if consent != nil { cancelConsent() }
-    screen.stop()
+    if !assistantIsLooking { screen.stop() }
+  }
+
+  /// Keeps the screen open for a minute, and then closes it unless a window shows it
+  func assistantLooks() {
+    guard phase == .connected else { return }
+    assistantIsLooking = true
+    looking?.cancel()
+    looking = Task {
+      do { try await Task.sleep(for: .seconds(60)) } catch { return }
+      assistantIsLooking = false
+      if !windowIsOpen { screen.stop() }
+    }
   }
 }

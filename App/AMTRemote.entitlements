@@ -6,6 +6,9 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- For assistants on this Mac, once turned on. It only listens on 127.0.0.1. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
 	<!-- To save a screenshot where the person chooses -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>

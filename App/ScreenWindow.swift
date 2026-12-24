@@ -23,7 +23,7 @@ struct ScreenWindow: View {
               .labelStyle(.iconOnly).buttonStyle(.borderless)
           }
           .padding(10)
-          .background(.regularMaterial, in: .rect(cornerRadius: 10))
+          .floating(cornerRadius: 10)
           .padding()
         }
       }
@@ -53,12 +53,12 @@ struct ScreenWindow: View {
       }
       .powerConfirmation(model, asking: $asking)
       .problemAlert(model)
-      .onAppear { model.openScreen() }
+      .onAppear { model.windowOpened() }
       // The window may have stayed open since an earlier connection
       .onChange(of: model.phase) {
-        if model.phase == .connected, screen.phase == .idle { model.openScreen() }
+        if model.phase == .connected { model.windowOpened() }
       }
-      .onDisappear { model.closeScreen() }
+      .onDisappear { model.windowClosed() }
   }
 
   private func isSet<T>(_ value: Binding<T?>) -> Binding<Bool> {
@@ -67,14 +67,17 @@ struct ScreenWindow: View {
 
   private var subtitle: String {
     if screen.phase == .idle { return "Not connected" }
+    if model.assistantIsLooking { return "An assistant is looking too" }
     return model.computer.isDemo ? "A pretend computer" : model.host
   }
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
     if !model.computer.isDemo {
-      ToolbarItem {
-        EncryptionLabel(isEncrypted: model.security.isEncrypted)
-          .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+      // Glass behind it would make it look like a button
+      if #available(macOS 26, *) {
+        ToolbarItem { encryption }.sharedBackgroundVisibility(.hidden)
+      } else {
+        ToolbarItem { encryption }
       }
     }
     ToolbarItemGroup {
@@ -92,6 +95,11 @@ struct ScreenWindow: View {
     }
   }
 
+  private var encryption: some View {
+    EncryptionLabel(isEncrypted: model.security.isEncrypted)
+      .labelStyle(.titleAndIcon).padding(.horizontal, 8)
+  }
+
   private var displayHint: some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading) {
@@ -107,7 +115,7 @@ struct ScreenWindow: View {
         .labelStyle(.iconOnly).buttonStyle(.borderless)
     }
     .padding(12)
-    .background(.regularMaterial, in: .rect(cornerRadius: 12))
+    .floating(cornerRadius: 12)
   }
 
   @ViewBuilder private var overlay: some View {
@@ -141,11 +149,23 @@ struct ScreenWindow: View {
     VStack(spacing: 10) {
       if isBusy { ProgressView() }
       Text(title).font(.headline)
-      if let detail { Text(detail).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+      if let detail { Text(detail).multilineTextAlignment(.center) }
       action()
     }
     .padding(24)
     .frame(maxWidth: 420)
-    .background(.regularMaterial, in: .rect(cornerRadius: 16))
+    .floating(cornerRadius: 16)
+  }
+}
+
+extension View {
+  /// For messages that float over the remote screen, which is mostly dark
+  @ViewBuilder fileprivate func floating(cornerRadius: CGFloat) -> some View {
+    if #available(macOS 26, *) {
+      glassEffect(in: .rect(cornerRadius: cornerRadius)).environment(\.colorScheme, .dark)
+    } else {
+      background(.regularMaterial, in: .rect(cornerRadius: cornerRadius))
+        .environment(\.colorScheme, .dark)
+    }
   }
 }

@@ -3,7 +3,14 @@ import SwiftUI
 @main
 struct AMTRemoteApp: App {
   @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-  @State private var library = Library()
+  @State private var library: Library
+  @State private var server: AssistantServer
+
+  init() {
+    let library = Library()
+    _library = State(initialValue: library)
+    _server = State(initialValue: AssistantServer(tools: AssistantTools(library: library)))
+  }
 
   var body: some Scene {
     Window("AMT Remote", id: MainView.window) { MainView(library: library) }
@@ -21,6 +28,8 @@ struct AMTRemoteApp: App {
     .defaultSize(width: 1100, height: 720)
     .restorationBehavior(.disabled)
     .defaultLaunchBehavior(.suppressed)
+
+    Settings { SettingsView(server: server) }
 
     Window("AMT Remote Help", id: HelpView.window) { HelpView() }
       .defaultSize(width: 560, height: 640)

@@ -17,6 +17,7 @@ final class ScreenModel {
   private(set) var phase = Phase.idle
   /// The last picture stays while reconnecting
   private(set) var image: CGImage?
+  private(set) var frame: Framebuffer?
   /// AMT may be asking which display to show
   var showsDisplayHint = false
   var isViewOnly = false
@@ -59,6 +60,7 @@ final class ScreenModel {
     generation += 1
     attempt = 0
     image = nil
+    frame = nil
     showsDisplayHint = false
     damage = nil
     phase = .idle
@@ -87,6 +89,7 @@ final class ScreenModel {
       phase = .live
       showsDisplayHint = hasSeveralDisplays
     case .frame(let frame):
+      self.frame = frame
       image = frame.image
     case .damaged(let what):
       damage = what
@@ -136,9 +139,7 @@ final class ScreenModel {
 // MARK: Pictures and size
 
 extension ScreenModel {
-  var pngPicture: Data? {
-    image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
-  }
+  var pngPicture: Data? { image?.png }
 
   func savePicture() { pictureToSave = pngPicture.map(Picture.init(data:)) }
 
@@ -164,6 +165,10 @@ extension ScreenModel {
     frame.origin.y = max(room.minY, min(top, room.maxY) - frame.height)
     window.setFrame(frame, display: true, animate: true)
   }
+}
+
+extension CGImage {
+  var png: Data? { NSBitmapImageRep(cgImage: self).representation(using: .png, properties: [:]) }
 }
 
 extension Framebuffer {

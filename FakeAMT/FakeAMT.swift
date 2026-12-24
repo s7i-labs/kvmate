@@ -142,6 +142,8 @@ public final class FakeAMT: @unchecked Sendable {
     "CIM_KVMRedirectionSAP": [("EnabledState", "6"), ("RequestedState", "2")],
     "IPS_KVMRedirectionSettingData": [("SessionTimeout", "3")],
     "IPS_ScreenSettingData": [("IsActive", "true"), ("IsActive", "true"), ("IsActive", "false")],
+    "AMT_EthernetPortSettings": [("LinkIsUp", "true")],
+    "CIM_EthernetPort": [("Speed", "2500000000")],
     "AMT_BootCapabilities": [("BIOSSetup", "true")],
     "AMT_BootSettingData": [
       ("BIOSLastStatus", "2"), ("BIOSSetup", "false"), ("BootMediaIndex", "0"),

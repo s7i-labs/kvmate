@@ -64,7 +64,10 @@ public actor AMTClient: Management {
       status.storageRedirection = state.map { $0 & 1 != 0 }
       status.serialOverLAN = state.map { $0 & 2 != 0 }
     }
-    status.remoteScreen = try await optional("CIM_KVMRedirectionSAP").map(Self.screenEnabled)
+    if let screen = try await optional("CIM_KVMRedirectionSAP") {
+      status.remoteScreen = Self.screenEnabled(screen)
+      status.screenInUse = screen.int("EnabledState") == 2
+    }
     status.screenTimeout = try await optional("IPS_KVMRedirectionSettingData")?
       .int("SessionTimeout")
     status.canBootToSetup = try await optional("AMT_BootCapabilities")?.bool("BIOSSetup")
@@ -75,6 +78,13 @@ public actor AMTClient: Management {
   public func power() async throws -> PowerState? {
     try await enumerate("CIM_ServiceAvailableToElement").first?
       .int("PowerState").map(PowerState.init(cim:))
+  }
+
+  /// The wired port comes first
+  public func network() async throws -> NetworkLink {
+    NetworkLink(
+      isUp: try await optionalList("AMT_EthernetPortSettings").first?.bool("LinkIsUp"),
+      bitsPerSecond: try await optionalList("CIM_EthernetPort").first?.int("Speed"))
   }
 
   /// With more than one, AMT asks which to show when the remote screen connects
@@ -198,6 +208,14 @@ public actor AMTClient: Management {
       return try await get(className)
     } catch AMTError.refused, AMTError.http, AMTError.invalidReply {
       return nil
+    }
+  }
+
+  private func optionalList(_ className: String) async throws -> [WSMan.Instance] {
+    do {
+      return try await enumerate(className)
+    } catch AMTError.refused, AMTError.http, AMTError.invalidReply {
+      return []
     }
   }
 

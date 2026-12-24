@@ -73,15 +73,28 @@ private struct RowItems: View {
       }
       .disabled(!model.canConnect)
     }
+    DoNotDisturbToggle(model: model)
     Divider()
     Button("Remove…") { library.removing = model }
+  }
+}
+
+struct DoNotDisturbToggle: View {
+  @Bindable var model: ComputerModel
+
+  var body: some View {
+    Toggle("Do Not Disturb", systemImage: "moon", isOn: $model.doNotDisturb)
+      .help("The app doesn't contact this computer, such as during a BIOS update")
+      .disabled(model.computer.host.isEmpty)
   }
 }
 
 extension ComputerModel {
   /// Nil when there is nothing to say
   var stateText: String? {
-    switch phase {
+    if doNotDisturb { return "Do Not Disturb" }
+    if assistantIsLooking { return "An assistant is looking" }
+    return switch phase {
     case .signedOut: nil
     case .connecting: "Connecting…"
     case .connected: isStale ? "Not answering" : "Power: \(status.power.text)"
@@ -173,6 +186,16 @@ struct SignInView: View {
         fields
       }
 
+      if model.doNotDisturb {
+        Section {
+          DoNotDisturbToggle(model: model)
+        } footer: {
+          Text("The app leaves this computer alone until you turn this off.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
       if let problem = model.problem {
         WarningLabel(problem, systemImage: "exclamationmark.triangle.fill", color: .red)
       }
@@ -298,6 +321,7 @@ struct StatusView: View {
             "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark",
             color: .orange)
         }
+        DoNotDisturbToggle(model: model)
         HStack {
           Button("Disconnect", action: model.disconnect)
           Spacer()
