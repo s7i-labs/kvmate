@@ -82,7 +82,7 @@ final class FakeHTTP: @unchecked Sendable {
   private func reply(_ status: String, _ body: String, _ headers: String = "") {
     let text =
       "HTTP/1.1 \(status)\r\n\(headers)Content-Type: application/soap+xml\r\n"
-      + "Server: Intel(R) Active Management Technology 16.1.25.1932\r\n"
+      + "Server: Intel(R) Active Management Technology \(amt.withState { $0.version })\r\n"
       + "Content-Length: \(body.utf8.count)\r\n\r\n\(body)"
     connection.send(content: Data(text.utf8), completion: .idempotent)
   }

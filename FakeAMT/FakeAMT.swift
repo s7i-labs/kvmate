@@ -20,6 +20,7 @@ public final class FakeAMT: @unchecked Sendable {
     /// Key and pointer messages from the remote screen
     public var input: [[UInt8]] = []
     public var screenIsBusy = false
+    public var version = "16.1.25.1932"
     /// Counted down as sign-ins are asked to start over with a new nonce
     public var staleNonces = 0
     var nonce = "nonce-0"

@@ -1,10 +1,13 @@
 import AMTKit
 import AppKit
+import FakeAMT
 import SwiftUI
 import XCTest
 
-/// Photographs real windows with the demo in them, for the App Store and the website. The windows
-/// show up for a few seconds, so it only runs for `just store-pictures`.
+/// Photographs the app's real windows for the App Store and the website, with the owner's own server
+/// in them: `metadata/real/screen.png` is its screen, taken with the assistants' screenshot tool, and
+/// the status is what it reported on 23 December 2026. Its name stands where its address was. The
+/// windows show up for a few seconds, so it only runs for `just store-pictures`.
 @MainActor
 final class StorePictureTests: XCTestCase {
   /// Looks active without taking the keyboard from anyone
@@ -25,44 +28,70 @@ final class StorePictureTests: XCTestCase {
     func remove(host: String, username: String) {}
   }
 
+  /// Shows one picture, and takes no input
+  private final class Still: RemoteScreen, @unchecked Sendable {
+    let frame: Framebuffer
+    let onEvent: @Sendable (ScreenConnection.Event) -> Void
+    init(_ frame: Framebuffer, _ onEvent: @escaping @Sendable (ScreenConnection.Event) -> Void) {
+      (self.frame, self.onEvent) = (frame, onEvent)
+    }
+    func start() {
+      onEvent(.connected)
+      onEvent(.frame(frame))
+    }
+    func stop() {}
+    func send(key: UInt32, down: Bool) {}
+    func press(_ keys: [UInt32]) {}
+    func type(_ keys: [UInt32]) {}
+    func movePointer(x: Int, y: Int, buttons: UInt8) {}
+  }
+
   func testStorePictures() async throws {
     try XCTSkipUnless(ProcessInfo.processInfo.environment["STORE_PICTURES"] == "1")
+    let real = try realScreen()
+    let amt = try FakeAMT(identity: try FakeIdentity.make())
+    amt.withState {
+      $0.version = "16.1.42.2872"
+      $0.objects["AMT_GeneralSettings"] = [("HostName", "")]
+    }
     let suite = "StorePictureTests-\(UUID().uuidString)"
     let settings = UserDefaults(suiteName: suite)!
-    defer { settings.removePersistentDomain(forName: suite) }
-    let invented = [
-      Computer(name: "Office Server", host: "server.example"),
-      Computer(name: "Workshop PC", host: "workshop.example", doNotDisturb: true),
-    ]
-    settings.set(try JSONEncoder().encode(invented), forKey: "computers")
-    let library = Library(settings: settings, passwords: NoPasswords())
-    library.showDemo()
-    let demo = try XCTUnwrap(library[Computer.demoID])
-    try await wait { demo.phase == .connected && demo.status.power == .on }
+    defer {
+      amt.stop()
+      settings.removePersistentDomain(forName: suite)
+    }
+    let library = Library(
+      settings: settings, passwords: NoPasswords(),
+      ports: AMTPorts(
+        management: 1, secureManagement: amt.httpPort, screen: 1, secureScreen: amt.redirectionPort)
+    )
+    let model = library.computers[0]
+    model.name = "Homelab"
+    model.host = "127.0.0.1"
+    model.password = FakeAMT.password
+    model.connect()
+    try await wait { model.question != nil }
+    model.accept(try XCTUnwrap(model.question))
+    try await wait { model.phase == .connected && model.status.power == .on }
 
     for (look, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+      // It ends before the features, which weren't seen on the real one
+      model.host = "homelab"
       let status = try await photograph(
-        MainView(library: library), CGSize(width: 760, height: 620), appearance)
+        MainView(library: library), CGSize(width: 760, height: 440), appearance)
       attach(status, "status-\(look)")
 
-      let screen = demo.screen
+      model.host = "127.0.0.1"
+      let screen = model.screen
       let console = try await photograph(
-        ScreenWindow(model: demo, screen: screen), CGSize(width: 1024, height: 692), appearance
+        ScreenWindow(model: model, screen: screen), CGSize(width: 1060, height: 648), appearance
       ) {
-        try await self.wait { screen.phase == .live && screen.image != nil }
+        try await self.wait { screen.phase == .live }
+        screen.start(hasSeveralDisplays: false) { Still(real, $0) }
+        model.host = "homelab"
+        try await self.wait { screen.image?.width == real.width }
       }
       attach(console, "screen-\(look)")
-
-      await demo.perform(.restartIntoSetup)
-      try await Task.sleep(for: .seconds(1))
-      let setup = try await photograph(
-        ScreenWindow(model: demo, screen: screen), CGSize(width: 1024, height: 692), appearance
-      ) {
-        try await self.wait { screen.phase == .live && screen.image != nil }
-      }
-      attach(setup, "setup-\(look)")
-      await demo.perform(.forceRestart)
-      try await Task.sleep(for: .seconds(1))
 
       let server = AssistantServer(
         tools: AssistantTools(library: library), settings: settings, passwords: NoPasswords(),
@@ -72,11 +101,29 @@ final class StorePictureTests: XCTestCase {
       attach(switches, "settings-\(look)")
 
       guard look == "light" else { continue }
-      try page("See the screen, even before the system starts", console, "1-screen")
-      try page("Change BIOS settings from your Mac", setup, "2-setup")
-      try page("Check the power, turn it on, or restart it", status, "3-status")
-      try page("Let an AI assistant look, only if you want", switches, "4-assistants")
+      try page("See and control the screen from your Mac", console, "1-screen")
+      try page("Check the power, turn it on, or restart it", status, "2-status")
+      try page("Let an AI assistant look, only if you want", switches, "3-assistants")
     }
+  }
+
+  private func realScreen() throws -> Framebuffer {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().appending(path: "metadata/real/screen.png")
+    let image = try XCTUnwrap(
+      NSBitmapImageRep(data: Data(contentsOf: file))?.cgImage)
+    var pixels = [UInt32](repeating: 0, count: image.width * image.height)
+    pixels.withUnsafeMutableBytes { bytes in
+      CGContext(
+        data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+          | CGBitmapInfo.byteOrder32Little.rawValue)?
+        .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    return try XCTUnwrap(
+      Framebuffer(width: image.width, height: image.height, pixels: pixels.map { $0 | 0xFF00_0000 })
+    )
   }
 
   private func wait(until isTrue: () -> Bool) async throws {

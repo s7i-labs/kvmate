@@ -10,4 +10,4 @@ changes what it saves or sends, change `../policy/` in the same commit, and the 
     kit/site check            # links, contrast, tags, the policy's date
     kit/site images           # draw og.png and the touch icon again
 
-`public/screens/` has pictures of the app's own demo, in light and dark.
+`public/screens/` has pictures of the app with the owner's real server, in light and dark: `just store-pictures`.

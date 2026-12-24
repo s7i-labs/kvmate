@@ -84,6 +84,8 @@ body.wide { max-width: 72rem; padding-inline: clamp(16px, 4vw, 3rem); }
 
 .steps { margin: 0; padding: 0; list-style: none; }
 .step { display: grid; gap: 1.75rem; align-items: center; margin-top: clamp(3rem, 7vw, 5rem); }
+/* No picture: the text takes the whole row */
+.step-text:only-child { grid-column: 1 / -1; }
 .step h3 { margin: 0 0 0.75rem; font-size: clamp(1.3rem, 2.4vw, 1.7rem); line-height: 1.2; }
 .step p { max-width: 32rem; margin: 0; font-size: 1.0625rem; }
 .step p + p { margin-top: 0.85rem; }

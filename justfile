@@ -50,11 +50,12 @@ site-check:
 store-check:
     PYTHONPATH=kit python3 -c 'import config, listing; t = listing.read(config.load()); print(*(f"{n} {listing.size(n, t[n])}/{m}" for n, m in listing.LIMITS.items()), sep="\n"); print(*sum(listing.problems(t), []), sep="\n")'
 
-# Photographs the demo for the App Store and the website. Its windows show up for a few seconds
+# Photographs the app with the owner's server for the App Store and the website. Its windows show up for a few seconds
 store-pictures: generate
     rm -rf build/store build/store.xcresult
     TEST_RUNNER_STORE_PICTURES=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/StorePictureTests -parallel-testing-enabled NO -resultBundlePath build/store.xcresult -quiet
     xcrun xcresulttool export attachments --path build/store.xcresult --output-path build/store
     python3 -c 'import json, pathlib; f = pathlib.Path("build/store"); [(f / a["exportedFileName"]).rename(f / (a["suggestedHumanReadableName"].split("_")[0] + pathlib.Path(a["exportedFileName"]).suffix)) for t in json.loads((f / "manifest.json").read_text()) for a in t["attachments"]]'
+    rm -f metadata/pictures/*.jpeg site/public/screens/*.png
     cp build/store/*.jpeg metadata/pictures/
     cp build/store/*.png site/public/screens/
