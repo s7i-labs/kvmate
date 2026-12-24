@@ -1,7 +1,15 @@
 import SwiftUI
 
 struct SettingsView: View {
+  static let menuBar = "showsInMenuBar"
+  static let connectsAtLaunch = "connectsAtLaunch"
+
   let server: AssistantServer
+  @AppStorage(SettingsView.menuBar) private var showsInMenuBar = false
+  @AppStorage(SettingsView.connectsAtLaunch) private var connectsAtLaunch = false
+  @AppStorage(Notifier.power) private var notifiesPower = false
+  @AppStorage(Notifier.events) private var notifiesEvents = false
+  @State private var mayNotify = true
   @State private var wasCopied = false
 
   private var command: String {
@@ -11,6 +19,29 @@ struct SettingsView: View {
 
   var body: some View {
     Form {
+      Section("General") {
+        Toggle("Show KVMate in the menu bar", isOn: $showsInMenuBar)
+        Toggle("Connect to saved computers when KVMate opens", isOn: $connectsAtLaunch)
+      }
+      Section {
+        Toggle("A computer turns on or off, or stops answering", isOn: $notifiesPower)
+        Toggle("Its hardware records a warning", isOn: $notifiesEvents)
+        if !mayNotify, notifiesPower || notifiesEvents {
+          WarningLabel(
+            "macOS doesn't let KVMate notify you. Allow it in System Settings, Notifications.",
+            systemImage: "exclamationmark.triangle.fill", color: .orange)
+        }
+      } header: {
+        Text("Notify me when")
+      } footer: {
+        Text("For connected computers, while KVMate is open and this Mac is awake.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .onChange(of: [notifiesPower, notifiesEvents]) { _, new in
+        if new.contains(true) { Task { mayNotify = await Notifier.askPermission() } }
+      }
       Section {
         Toggle(
           "Let assistants on this Mac see your computers",

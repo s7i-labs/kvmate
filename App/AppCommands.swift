@@ -17,7 +17,7 @@ struct AppCommands: Commands {
     SidebarCommands()
     // Find, for the text console
     TextEditingCommands()
-    CommandGroup(before: .toolbar) { SizeItem() }
+    CommandGroup(before: .toolbar) { ViewItems() }
     CommandMenu("Computer") { ComputerItems(library: library) }
     CommandGroup(replacing: .help) { HelpItems() }
   }
@@ -49,10 +49,30 @@ private struct FileItems: View {
   }
 }
 
-private struct SizeItem: View {
+private struct ViewItems: View {
   @FocusedValue(\.screen) private var screen
+  @FocusedValue(\.computer) private var model
 
   var body: some View {
+    Picker(
+      "Show",
+      selection: Binding(
+        get: { screen == nil && model?.phase == .connected ? model?.tab : nil },
+        set: { if let new = $0 { model?.tab = new } })
+    ) {
+      ForEach(ComputerModel.Tab.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+    }
+    .pickerStyle(.inline)
+    .disabled(screen != nil || model?.phase != .connected)
+    Button("Refresh", systemImage: "arrow.clockwise") {
+      Task {
+        await model?.refresh()
+        await model?.loadDetails()
+      }
+    }
+    .keyboardShortcut("r")
+    .disabled(model?.phase != .connected)
+    Divider()
     Button("Actual Size", systemImage: "1.magnifyingglass") { screen?.showActualSize() }
       .keyboardShortcut("1")
       .disabled(screen?.image == nil)
@@ -88,6 +108,7 @@ private struct ComputerItems: View {
     Divider()
     if let screen {
       ViewOnlyToggle(screen: screen).keyboardShortcut("l")
+      SelectTextToggle(screen: screen).keyboardShortcut("t")
       Menu("Send Keys", systemImage: "keyboard") { KeyItems(screen: screen) }.disabled(
         !screen.acceptsInput)
     } else {
@@ -98,9 +119,14 @@ private struct ComputerItems: View {
     } else {
       Menu("Power", systemImage: "power") {}.disabled(true)
     }
+    DangerMenu(model: model) { model in
+      openWindow(id: MainView.window)
+      library.selection = model.id
+    }
     if let model {
-      DangerMenu(model: model)
       DoNotDisturbToggle(model: model)
+    } else {
+      Toggle("Do Not Disturb", systemImage: "moon", isOn: .constant(false)).disabled(true)
     }
     Divider()
     Button("Remove…", systemImage: "trash") {
@@ -115,6 +141,20 @@ struct ViewOnlyToggle: View {
   @Bindable var screen: ScreenModel
 
   var body: some View { Toggle("View Only", systemImage: "eye", isOn: $screen.isViewOnly) }
+}
+
+struct SelectTextToggle: View {
+  let screen: ScreenModel
+
+  var body: some View {
+    Toggle(
+      "Select Text", systemImage: "text.viewfinder",
+      isOn: Binding(
+        get: { screen.still != nil }, set: { screen.still = $0 ? screen.image : nil })
+    )
+    .help("Pause the picture, and copy text from it")
+    .disabled(screen.image == nil)
+  }
 }
 
 /// Keys that a Mac keyboard lacks, or that the Mac uses itself

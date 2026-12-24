@@ -16,8 +16,13 @@ struct ScreenWindow: View {
           model: model, phase: screen.phase, purpose: .screen, open: model.openScreen)
       }
       .overlay(alignment: .top) {
-        if screen.showsDisplayHint { displayHint.padding() }
+        if screen.showsDisplayHint {
+          displayHint.padding()
+        } else if screen.showsBlackHint, model.status.power == .on, screen.still == nil {
+          blackHint.padding()
+        }
       }
+      .overlay { if let still = screen.still { StillText(screen: screen, picture: still) } }
       .overlay(alignment: .bottom) {
         if let damage = screen.damage {
           HStack {
@@ -50,7 +55,7 @@ struct ScreenWindow: View {
         if case .failure(let error) = result { model.problem = error.localizedDescription }
       }
       .powerConfirmation(model, asking: $asking)
-      .problemAlert(model)
+      .problemAlert(model, isActive: model.phase == .connected)
       .onAppear { model.windowOpened(.screen) }
       // The window may have stayed open since an earlier connection
       .onChange(of: model.phase) {
@@ -79,11 +84,26 @@ struct ScreenWindow: View {
       }
       .help("Send a key that a Mac keyboard lacks or uses itself, or type text")
       .disabled(!screen.acceptsInput)
+      SelectTextToggle(screen: screen)
       Button("Save Screenshot", systemImage: "camera") { screen.savePicture() }
         .help("Save a picture of the remote screen")
         .disabled(screen.image == nil)
       PowerMenu(model: model, asking: $asking)
     }
+  }
+
+  private var blackHint: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading) {
+        Text("The picture is all black").bold()
+        Text(Finding.noDisplay.advice).fixedSize(horizontal: false, vertical: true)
+      }
+      Button("Close", systemImage: "xmark") { screen.showsBlackHint = false }
+        .labelStyle(.iconOnly).buttonStyle(.borderless)
+    }
+    .padding(12)
+    .frame(maxWidth: 520)
+    .floating(cornerRadius: 12)
   }
 
   private var displayHint: some View {

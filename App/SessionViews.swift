@@ -28,6 +28,12 @@ struct SessionOverlay: View {
   let phase: SessionPhase
   let purpose: SessionPurpose
   let open: () -> Void
+  @Environment(Library.self) private var library: Library?
+  @Environment(\.openWindow) private var openWindow
+
+  private var isReady: Bool {
+    purpose == .screen ? model.status.screenReady : model.status.consoleReady
+  }
 
   private var name: String { purpose == .screen ? "remote screen" : "text console" }
 
@@ -35,8 +41,19 @@ struct SessionOverlay: View {
     switch phase {
     case .live: EmptyView()
     case .idle:
-      if model.phase != .connected {
-        message("Not connected", "Connect in the main window first.")
+      if model.phase == .connecting {
+        message("Connecting…", nil, isBusy: true)
+      } else if model.phase != .connected {
+        message("Not connected", whyNot) {
+          HStack {
+            if model.canConnectUnattended, model.question == nil {
+              Button("Connect") { model.windowOpened(purpose) }
+            }
+            showComputer
+          }
+        }
+      } else if !isReady {
+        message("The \(name) is off", "AMT has it turned off on this computer.") { showComputer }
       } else if model.consent == nil {
         message("The \(name) is closed", nil) { Button("Open", action: open) }
       }
@@ -48,6 +65,21 @@ struct SessionOverlay: View {
         "\(reason)\nThis is normal while the computer restarts. Attempt \(attempt).", isBusy: true)
     case .failed(let reason):
       message("The \(name) isn't available", reason) { Button("Try Again", action: open) }
+    }
+  }
+
+  private var whyNot: String? {
+    if model.doNotDisturb { return "Do Not Disturb is on for this computer." }
+    if model.question != nil { return "It needs an answer from you first, in the main window." }
+    return model.problem
+  }
+
+  @ViewBuilder private var showComputer: some View {
+    if let library {
+      Button("Show Computer") {
+        library.selection = model.id
+        openWindow(id: MainView.window)
+      }
     }
   }
 

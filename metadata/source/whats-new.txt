@@ -1,7 +1,9 @@
+• A new main window that starts with the remote screen. Double-click a computer to open it
 • Find computers with Intel AMT on your network
+• Select and copy text from the remote screen
+• See KVMate in the menu bar, get notifications, and use Shortcuts, Spotlight and Siri
+• A checkup that says what could stop the remote screen from working
 • Start a computer once from the network or a disk
-• See its model, serial number, processor, memory and disks
-• Read the events its hardware recorded
+• See its hardware, events and AMT's security log
 • Open a text console (Serial over LAN)
-• Read AMT's security log
-• Change AMT's own passwords, accounts, network and features, in a new Danger menu
+• Change AMT's own passwords, accounts, network and features, under Danger

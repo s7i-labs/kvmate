@@ -15,6 +15,18 @@ final class ScreenModel {
   var isViewOnly = false
   /// What couldn't be read, when part of the picture is missing
   var damage: String?
+  /// The last picture, kept in memory only, to show in the main window
+  private(set) var seen: Seen?
+  /// Nothing but black for a while, which often means that no display is connected
+  var showsBlackHint = false
+  /// Stands still so that its text can be selected. Nothing is sent meanwhile.
+  var still: CGImage?
+
+  struct Seen {
+    let image: CGImage
+    let date: Date
+    let isBlack: Bool
+  }
 
   /// Text waiting for the person to agree that it's typed
   var textToType: String?
@@ -32,8 +44,10 @@ final class ScreenModel {
   private var retry: Task<Void, Never>?
   /// Tells the events of the current connection from those of earlier ones
   private var generation = 0
+  private var isBlack = false
+  private var staysBlack: Task<Void, Never>?
 
-  var acceptsInput: Bool { phase == .live && !isViewOnly }
+  var acceptsInput: Bool { phase == .live && !isViewOnly && still == nil }
 
   func start(hasSeveralDisplays: Bool, connect: @escaping Connect) {
     stop()
@@ -44,6 +58,9 @@ final class ScreenModel {
   }
 
   func stop() {
+    remember()
+    noticeBlack(false)
+    still = nil
     retry?.cancel()
     connection?.stop()
     connection = nil
@@ -56,6 +73,26 @@ final class ScreenModel {
     showsDisplayHint = false
     damage = nil
     phase = .idle
+  }
+
+  /// Another computer answers at this address from now on
+  func forget() { seen = nil }
+
+  private func remember() {
+    if let image { seen = Seen(image: image, date: .now, isBlack: isBlack) }
+  }
+
+  private func noticeBlack(_ new: Bool) {
+    guard new != isBlack else { return }
+    isBlack = new
+    staysBlack?.cancel()
+    showsBlackHint = false
+    guard new else { return }
+    staysBlack = Task {
+      // Screens are black for a moment as a computer starts
+      do { try await Task.sleep(for: .seconds(5)) } catch { return }
+      showsBlackHint = true
+    }
   }
 
   private func open() {
@@ -83,11 +120,14 @@ final class ScreenModel {
     case .frame(let frame):
       self.frame = frame
       image = frame.image
+      noticeBlack(frame.isBlack)
+      if seen.map({ $0.date.timeIntervalSinceNow < -1 }) ?? true { remember() }
     case .damaged(let what):
       damage = what
     case .closed(let error):
       connection = nil
       showsDisplayHint = false
+      noticeBlack(false)
       guard error.isWorthRetrying else {
         phase = .failed(error.localizedDescription)
         return
@@ -162,6 +202,9 @@ extension CGImage {
 }
 
 extension Framebuffer {
+  /// Any text or pointer makes it false
+  var isBlack: Bool { pixels.allSatisfy { $0 & 0x00F0_F0F0 == 0 } }
+
   var image: CGImage? {
     let data = pixels.withUnsafeBytes { Data($0) }
     guard let provider = CGDataProvider(data: data as CFData) else { return nil }

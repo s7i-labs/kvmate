@@ -48,28 +48,20 @@ final class PictureTests: XCTestCase {
     model.password = FakeAMT.password
     model.connect()
     try await wait { model.phase == .connected }
-    try await draw(StatusView(model: model).frame(width: 500, height: 560), "3-status")
-    try await draw(
-      NavigationStack { ComputerView(library: library, model: model) }.frame(
-        width: 540, height: 640),
-      "3b-main")
+    try await draw(OverviewView(model: model).frame(width: 540, height: 460), "3-overview")
+    try await draw(AMTView(model: model).frame(width: 540, height: 640), "3b-amt")
     try await drawWindow(library, "3c-window", width: 760)
-    model.tab = .securityLog
+    model.tab = .logs
+    model.log = .security
     await model.loadDetails()
-    try await drawWindow(library, "3d-small-window", width: 640)
-    for (tab, name) in [(ComputerModel.Tab.hardware, "10-hardware"), (.events, "11-events")] {
-      model.tab = tab
-      await model.loadDetails()
-      if tab == .hardware {
-        try await draw(HardwareView(model: model).frame(width: 540, height: 640), name)
-      } else {
-        try await draw(EventsView(model: model).frame(width: 540, height: 300), name)
-      }
-    }
-    model.tab = .securityLog
+    try await drawWindow(library, "3d-small-window", width: 700)
+    try await draw(LogsView(model: model).frame(width: 600, height: 340), "17-security-log")
+    model.log = .events
     await model.loadDetails()
-    try await draw(
-      SecurityLogView(model: model).frame(width: 600, height: 300), "17-security-log")
+    try await draw(LogsView(model: model).frame(width: 540, height: 340), "11-events")
+    model.tab = .hardware
+    await model.loadDetails()
+    try await draw(HardwareView(model: model).frame(width: 540, height: 640), "10-hardware")
     for (danger, name) in zip(
       ComputerModel.Danger.allCases, ["accounts", "network", "wifi", "consent", "features"])
     {
@@ -77,7 +69,7 @@ final class PictureTests: XCTestCase {
     }
     try await draw(
       PasswordForm(account: nil, isOwn: false, isShown: .constant(true)) { _, _, _ in }
-        .frame(width: 500, height: 380), "19-new-account")
+        .frame(width: 500).environment(DangerousChanges()), "19-new-account")
     try await draw(
       FindView(
         library: library, addresses: { ["127.0.0.1"] },
@@ -105,7 +97,13 @@ final class PictureTests: XCTestCase {
     try await draw(
       ScreenWindow(model: model, screen: model.screen).frame(width: 900, height: 520), "4-screen"
     ) { model.screen.phase == .live && model.screen.image != nil }
+    model.tab = .overview
+    try await drawWindow(library, "20-seen", width: 760)
     model.disconnect()
+    try await drawWindow(library, "21-saved", width: 760)
+    try await draw(
+      ScreenWindow(model: model, screen: model.screen).environment(library)
+        .frame(width: 900, height: 520), "22-not-connected")
 
     try await drawConsole(model)
     try await draw(TypeTextSheet(screen: model.screen, text: "ls -l\ncafé"), "5-type")
@@ -123,6 +121,11 @@ final class PictureTests: XCTestCase {
     try await draw(
       ScreenWindow(model: demo, screen: demo.screen).frame(width: 900, height: 560), "8-demo"
     ) { demo.screen.phase == .live && demo.screen.image != nil }
+    demo.openScreen()
+    try await wait { demo.screen.image != nil }
+    try await draw(
+      StillText(screen: demo.screen, picture: try XCTUnwrap(demo.screen.image))
+        .frame(width: 900, height: 560), "23-select-text")
   }
 
   /// With its toolbar, to see that everything fits

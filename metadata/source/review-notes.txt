@@ -7,13 +7,14 @@ NO HARDWARE NEEDED: THE DEMO
 1. Open the app and click Try the Demo. A pretend computer appears. It uses no network.
 2. Open its remote screen, type something and press Return.
 3. Try the Keys and Power menus. Restart into BIOS setup shows a pretend setup page.
-4. In the main window, choose Hardware, Events or Security Log at the top, or click Open Text Console.
-5. The Danger menu changes the settings of the person's own AMT computer. In the demo, its changes last until you disconnect.
+4. In the main window, choose Hardware, Logs or AMT at the top, or click Open Text Console.
+5. Danger, on the AMT page, changes the settings of the person's own AMT computer. In the demo, its changes last until you disconnect.
 
 PERMISSIONS
 • Local Network: macOS asks when someone first connects to a computer on their network, or chooses Find Computers. That looks for AMT's two ports on nearby addresses, only when asked, and sends no sign-in.
 • Outgoing connections: to reach the computer at the address the person types.
 • Incoming connections: only for the optional MCP server. It listens on 127.0.0.1, so other devices can't reach it. It's off until the person turns it on in Settings, and each request needs a secret token.
+• Notifications: asked for only when the person turns them on in Settings.
 • Files: to save a picture of the screen where the person chooses.
 
 UNENCRYPTED CONNECTIONS

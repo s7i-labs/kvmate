@@ -41,7 +41,7 @@ struct ConsoleWindow: View {
       }
       .consentSheet(model, for: .console) { dismiss() }
       .powerConfirmation(model, asking: $asking)
-      .problemAlert(model)
+      .problemAlert(model, isActive: model.phase == .connected)
       .onAppear { model.windowOpened(.console) }
       .onChange(of: model.phase) {
         if model.phase == .connected { model.windowOpened(.console) }

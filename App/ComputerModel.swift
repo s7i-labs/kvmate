@@ -10,11 +10,6 @@ struct AMTPorts {
   var secureScreen = ScreenConnection.secureRedirectionPort
 }
 
-struct AdministrationError: LocalizedError {
-  let errorDescription: String?
-  init(_ text: String) { errorDescription = text }
-}
-
 /// One computer: signing in, its status, and what can be done with it
 @MainActor @Observable
 final class ComputerModel: Identifiable {
@@ -30,13 +25,8 @@ final class ComputerModel: Identifiable {
   }
 
   /// What the main window shows of a connected computer
-  enum Tab: CaseIterable { case status, hardware, events, securityLog }
-
-  /// What the Danger menu opens
-  enum Danger: CaseIterable, Identifiable {
-    case accounts, network, wifi, consent, features
-    var id: Self { self }
-  }
+  enum Tab: CaseIterable { case overview, hardware, logs, amt }
+  enum Log: CaseIterable { case events, security }
 
   /// The computer shows a code, and wants it before it shows its screen
   enum Consent: Equatable { case requesting, needsCode, wrongCode }
@@ -53,7 +43,7 @@ final class ComputerModel: Identifiable {
   private(set) var phase = Phase.signedOut
   private(set) var status = AMTStatus()
   /// A change is on its way to AMT
-  private(set) var isWorking = false
+  var isWorking = false
   private(set) var isStale = false
   private(set) var security = ConnectionSecurity.plain
   private(set) var consent: Consent?
@@ -65,23 +55,32 @@ final class ComputerModel: Identifiable {
   private(set) var securityLog: [SecurityEvent]?
   private(set) var detailsProblem: String?
   var danger: Danger?
-  var tab = Tab.status
+  var tab = Tab.overview
+  var log = Log.events
+  /// A power action that the main window asks about
+  var asking: PowerAction?
   var problem: String?
   var question: Question?
+  /// The last try got no answer at all
+  private(set) var isUnreachable = false
 
   let screen = ScreenModel()
   let console = ConsoleModel()
-  private let passwords: any PasswordStore
+  let passwords: any PasswordStore
   private let ports: AMTPorts
   /// Called with the computer as it was, after it changed
   private let onChange: (Computer) -> Void
   /// The password came from the Keychain, for the address and name shown
   private var passwordIsSaved = false
-  private var client: (any Management)?
-  private var credentials: Credentials?
+  var client: (any Management)?
+  var credentials: Credentials?
   private var connecting: Task<Void, Never>?
   private var refreshing: Task<Void, Never>?
-  private var windowIsOpen = false
+  private var openWindows: Set<SessionPurpose> = []
+  private var watch = Watch()
+  private var refreshes = 0
+  @ObservationIgnored var onNews: (News) -> Void = { _ in }
+  @ObservationIgnored var watchesEvents: () -> Bool = { false }
   /// An assistant looked at the screen in the last minute
   private(set) var assistantIsLooking = false
   private var looking: Task<Void, Never>?
@@ -120,6 +119,12 @@ final class ComputerModel: Identifiable {
         && username == computer.username
   }
 
+  /// It was connected before, so there is no need for the whole form
+  var isKnown: Bool { computer.isDemo || computer.trust != nil && !computer.host.isEmpty }
+
+  /// Only a password is missing
+  var needsPassword: Bool { !computer.isDemo && !passwordIsSaved }
+
   // MARK: Do Not Disturb
 
   /// While it's on, the app doesn't contact the computer at all, such as during a BIOS update
@@ -135,7 +140,7 @@ final class ComputerModel: Identifiable {
 
   private var address: String { host.trimmingCharacters(in: .whitespaces) }
 
-  private func save(_ body: (inout Computer) -> Void) {
+  func save(_ body: (inout Computer) -> Void) {
     let old = computer
     body(&computer)
     if computer != old { onChange(old) }
@@ -165,6 +170,7 @@ final class ComputerModel: Identifiable {
     guard canConnect else { return }
     host = address
     let credentials = Credentials(username: username, password: password)
+    if computer.host.lowercased() != host.lowercased() { screen.forget() }
     save {
       // A certificate is trusted for one address
       if $0.host.lowercased() != host.lowercased() { $0.trust = nil }
@@ -174,6 +180,7 @@ final class ComputerModel: Identifiable {
     }
     problem = nil
     question = nil
+    isUnreachable = false
     phase = .connecting
     connecting = Task {
       do {
@@ -190,6 +197,7 @@ final class ComputerModel: Identifiable {
         self.credentials = credentials
         self.status = status
         isStale = false
+        (watch, refreshes) = (Watch(power: status.power), 0)
         phase = .connected
         savePassword()
         keepRefreshing()
@@ -201,11 +209,32 @@ final class ComputerModel: Identifiable {
       } catch {
         phase = .signedOut
         if !(error is CancellationError) { problem = error.localizedDescription }
+        if case AMTError.unreachable = error { isUnreachable = true }
       }
     }
   }
 
-  private func makeClient(_ credentials: Credentials, _ security: ConnectionSecurity) throws
+  /// For Shortcuts, which can't answer questions about certificates or passwords
+  func connectUnattended() async throws {
+    if phase == .signedOut {
+      guard canConnectUnattended else {
+        throw AdministrationError(
+          doNotDisturb
+            ? "Do Not Disturb is on for \(title)."
+            : "Connect to \(title) in KVMate once first, and let it remember the password.")
+      }
+      connect()
+    }
+    await connecting?.value
+    guard phase == .connected else {
+      throw AdministrationError(
+        question == nil
+          ? problem ?? "KVMate couldn't connect to \(title)."
+          : "\(title) needs an answer from you first. Open KVMate.")
+    }
+  }
+
+  func makeClient(_ credentials: Credentials, _ security: ConnectionSecurity) throws
     -> any Management
   {
     if computer.isDemo { return DemoComputer() }
@@ -260,7 +289,9 @@ final class ComputerModel: Identifiable {
     securityLog = nil
     danger = nil
     detailsProblem = nil
-    tab = .status
+    tab = .overview
+    asking = nil
+    isUnreachable = false
     client = nil
     credentials = nil
     phase = .signedOut
@@ -292,20 +323,33 @@ final class ComputerModel: Identifiable {
         do { try await Task.sleep(for: .seconds(10)) } catch { return }
         guard let self else { return }
         await refresh()
+        // Every five minutes, since the log takes a few requests
+        if refreshes % 30 == 0, watchesEvents() { await lookForNewEvents() }
+        refreshes += 1
       }
     }
   }
 
-  func refresh() async {
+  /// - Parameter isOwnDoing: right after a change made here, which is no news
+  func refresh(isOwnDoing: Bool = false) async {
     guard let client, !isWorking else { return }
     do {
       let status = try await client.status()
       guard client === self.client else { return }
       self.status = status
       isStale = false
+      watch.answered(status.power, isOwnDoing: isOwnDoing).forEach(onNews)
     } catch {
-      if client === self.client, !(error is CancellationError) { isStale = true }
+      guard client === self.client, !(error is CancellationError) else { return }
+      isStale = true
+      watch.missed().forEach(onNews)
     }
+  }
+
+  private func lookForNewEvents() async {
+    guard let client, !isWorking, let events = try? await client.events(), client === self.client
+    else { return }
+    watch.read(events).forEach(onNews)
   }
 
   func network() async -> NetworkLink? { try? await client?.network() }
@@ -328,14 +372,14 @@ final class ComputerModel: Identifiable {
     detailsProblem = nil
     do {
       switch tab {
-      case .status: break
+      case .overview, .amt: break
       case .hardware:
         let new = try await client.hardware()
         if client === self.client { hardware = new }
-      case .events:
+      case .logs where log == .events:
         let new = try await client.events()
         if client === self.client { events = new }
-      case .securityLog:
+      case .logs:
         let new = try await client.securityLog()
         if client === self.client { securityLog = new }
       }
@@ -355,117 +399,7 @@ final class ComputerModel: Identifiable {
       if client === self.client { problem = error.localizedDescription }
     }
     isWorking = false
-    await refresh()
-  }
-
-  // MARK: Changing AMT itself. Assistants must never get any of this.
-
-  /// Asks AMT something that only the Danger menu shows
-  func read<T: Sendable>(_ body: (any Management) async throws -> T) async throws -> T {
-    guard let client else { throw CancellationError() }
-    return try await body(client)
-  }
-
-  /// Unlike `change`, the caller shows what went wrong
-  func administer(_ body: (any Management) async throws -> Void) async throws {
-    guard let client, !isWorking else { throw CancellationError() }
-    isWorking = true
-    let result: Result<Void, any Error>
-    do { result = .success(try await body(client)) } catch { result = .failure(error) }
-    isWorking = false
-    await refresh()
-    try result.get()
-  }
-
-  /// Whether the app itself is signed in with it
-  func isOwn(_ account: AMTAccount) -> Bool {
-    account.name != nil && account.name == credentials?.username
-  }
-
-  func setFeature(_ feature: RemoteFeature, isOn: Bool) async throws {
-    try await administer { try await $0.setFeature(feature, isOn: isOn) }
-    guard !isOn else { return }
-    if feature == .screen || feature == .port { screen.stop() }
-    if feature == .console || feature == .port { console.stop() }
-  }
-
-  func setPassword(_ new: String, of account: AMTAccount) async throws {
-    guard isOwn(account), !computer.isDemo else {
-      return try await administer { try await $0.setPassword(new, of: account) }
-    }
-    guard let client, !isWorking else { throw CancellationError() }
-    isWorking = true
-    defer { isWorking = false }
-    var isConfirmed = true
-    do {
-      try await client.setPassword(new, of: account)
-    } catch AMTError.unreachable {
-      // AMT may have changed it and lost only the reply
-      isConfirmed = false
-    }
-    let credentials = Credentials(username: username, password: new)
-    let next = try makeClient(credentials, security)
-    do {
-      _ = try await next.status()
-    } catch AMTError.wrongPassword {
-      throw AdministrationError(
-        isConfirmed
-          ? "AMT said the password was changed, but it doesn't accept the new one. The old one may "
-            + "still work." : "The connection was lost, and the password wasn't changed.")
-    } catch {
-      // AMT's word is enough to keep the new password
-      if !isConfirmed {
-        throw AdministrationError(
-          "AMT stopped answering, so it isn't known whether the password was changed. Keep both "
-            + "passwords, and try the new one first.")
-      }
-    }
-    // Disconnected meanwhile, but the new password must still be saved
-    if client === self.client {
-      self.client = next
-      self.credentials = credentials
-    }
-    guard remembersPassword else { return }
-    do { try passwords.save(new, host: host, username: username) } catch {
-      throw AdministrationError(
-        "The password was changed, but it couldn't be saved in the Keychain: "
-          + error.localizedDescription)
-    }
-  }
-
-  /// AMT may be somewhere else afterwards. The app then disconnects and says where to look.
-  func setAddressing(_ new: Addressing, from old: Addressing) async throws {
-    guard let client, !isWorking else { throw CancellationError() }
-    isWorking = true
-    defer { isWorking = false }
-    try await client.setAddressing(new)
-    if computer.isDemo { return }
-    let after = try? await client.addressing()
-    guard client === self.client else { return }
-    if let after, !after.isSameSetting(as: new) {
-      throw AMTError.notApplied("its address settings are the same as before")
-    }
-    if new.mode == .manual, host == old.address, new.address != old.address {
-      move(to: new.address)
-      problem =
-        "AMT was told to use \(new.address) instead of \(old.address). Connect to it there. This "
-        + "can take a minute."
-    } else if after == nil {
-      disconnect()
-      problem =
-        "AMT stopped answering at \(host), so its address may have changed. Look for it with Find "
-        + "Computers in the File menu."
-    }
-  }
-
-  /// The same computer at another address, so what was trusted and saved goes with it
-  private func move(to address: String) {
-    if remembersPassword, let saved = passwords.password(host: host, username: username) {
-      try? passwords.save(saved, host: address, username: username)
-    }
-    disconnect()
-    host = address
-    save { $0.host = address }
+    await refresh(isOwnDoing: true)
   }
 
   // MARK: The remote screen and the text console
@@ -548,20 +482,26 @@ final class ComputerModel: Identifiable {
     }
   }
 
+  /// Also connects first, when that takes nothing from the person
   func windowOpened(_ purpose: SessionPurpose) {
+    openWindows.insert(purpose)
+    guard phase == .connected else {
+      if canConnectUnattended, question == nil { connect() }
+      return
+    }
     switch purpose {
-    case .screen:
-      windowIsOpen = true
-      if screen.phase == .idle { openScreen() }
-    case .console: if console.phase == .idle { openConsole() }
+    case .screen: if screen.phase == .idle, status.screenReady { openScreen() }
+    case .console: if console.phase == .idle, status.consoleReady { openConsole() }
     }
   }
 
+  var isOnScreen: Bool { !openWindows.isEmpty || assistantIsLooking }
+
   func windowClosed(_ purpose: SessionPurpose) {
+    openWindows.remove(purpose)
     if consent != nil, consentPurpose == purpose { cancelConsent() }
     switch purpose {
     case .screen:
-      windowIsOpen = false
       if !assistantIsLooking { screen.stop() }
     case .console: console.stop()
     }
@@ -575,7 +515,7 @@ final class ComputerModel: Identifiable {
     looking = Task {
       do { try await Task.sleep(for: .seconds(60)) } catch { return }
       assistantIsLooking = false
-      if !windowIsOpen { screen.stop() }
+      if !openWindows.contains(.screen) { screen.stop() }
     }
   }
 }

@@ -399,13 +399,60 @@ final class ComputerModelTests: XCTestCase {
     model.tab = .hardware
     await model.loadDetails()
     XCTAssertEqual(model.hardware?.maker, "Fake Computers")
-    model.tab = .events
+    model.tab = .logs
     await model.loadDetails()
     XCTAssertEqual(model.events?.count, 4)
     model.disconnect()
     XCTAssertNil(model.hardware)
     XCTAssertNil(model.events)
-    XCTAssertEqual(model.tab, .status)
+    XCTAssertEqual(model.tab, .overview)
+  }
+
+  func testAWindowConnectsByItself() async throws {
+    try await connected().disconnect()
+    let model = model()
+    model.windowOpened(.screen)
+    try await wait("a connection") { model.phase == .connected }
+    // As the window does when that changes
+    model.windowOpened(.screen)
+    try await wait("the screen") { model.screen.phase == .live && model.screen.image != nil }
+    model.disconnect()
+    XCTAssertNotNil(model.screen.seen, "The last picture stays")
+    model.password = FakeAMT.password
+    model.host = "localhost"
+    model.connect()
+    XCTAssertNil(model.screen.seen, "But not for another address")
+    model.disconnect()
+  }
+
+  func testAWindowNeverAnswersForThePerson() async throws {
+    try await connected().disconnect()
+    let model = model()
+    model.doNotDisturb = true
+    model.windowOpened(.screen)
+    XCTAssertEqual(model.phase, .signedOut)
+    model.doNotDisturb = false
+    passwords.saved = [:]
+    model.password = ""
+    model.windowOpened(.screen)
+    XCTAssertEqual(model.phase, .signedOut)
+  }
+
+  func testShortcutsConnectAndLeaveThingsAsTheyWere() async throws {
+    try await connected().disconnect()
+    let library = library()
+    let model = library.computers[0]
+    let power = try await library.withComputer(model.id) { $0.status.power }
+    XCTAssertEqual(power, .on)
+    XCTAssertEqual(model.phase, .signedOut)
+    try await library.power(model.id, .forceOff)
+    let after = try await library.withComputer(model.id) { $0.status.power }
+    XCTAssertEqual(after, .off)
+    model.doNotDisturb = true
+    do {
+      try await library.power(model.id, .on)
+      XCTFail("It must be left alone")
+    } catch { XCTAssertTrue(error.localizedDescription.contains("Do Not Disturb")) }
   }
 
   func testTypesText() async throws {

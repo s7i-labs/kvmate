@@ -15,6 +15,7 @@ struct Computer: Codable, Equatable, Identifiable {
   /// The app leaves the computer alone. Optional, since earlier versions didn't save it.
   var doNotDisturb: Bool?
 
+  var isSaved: Bool { !host.isEmpty && !isDemo }
   var isDemo: Bool { id == Self.demoID }
 
   func hasSameSignIn(as other: Computer) -> Bool {

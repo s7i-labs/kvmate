@@ -7,6 +7,7 @@ SEE AND CONTROL
 • Use your keyboard and mouse, with menus for keys such as Ctrl-Alt-Del, F1 to F12 and the Windows key
 • Paste text, and check it before it's typed
 • Copy or save a picture of the screen
+• Select and copy text from the screen, such as an error in BIOS setup
 • Open a text console, for systems that use the serial port
 
 POWER
@@ -20,10 +21,16 @@ FIND AND CHECK
 • See the model, serial number, processor, memory and disks
 • Read the events its hardware recorded, such as a failed start
 • Read AMT's security log, where the computer keeps one
+• Get a checkup that says what could stop the remote screen from working
+
+ON YOUR MAC
+• See your computers in the menu bar
+• Be notified when a connected one turns on or off, stops answering or records a hardware warning, while KVMate is open
+• Check a computer, turn it on or open its screen from Shortcuts, Spotlight or Siri
 
 MANAGE AMT ITSELF
 • Change AMT's passwords, accounts, network address, Wi-Fi, consent and remote features
-• These are in a Danger menu, because a mistake can lock you out. Each change asks you first
+• These are kept apart under Danger, because a mistake can lock you out. Each change asks you first
 
 SAFE BY DESIGN
 • Connects straight from your Mac to the computer, with no account

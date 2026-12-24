@@ -50,32 +50,31 @@ struct AccountsView: View {
     switch editing {
     case .none:
       FromAMT(model: model, read: Self.read) { accounts in
-        Form {
-          Section {
-            ForEach(accounts, content: row)
-          } footer: {
-            Footnote("These accounts belong to AMT, and not to the system on the computer.")
-          }
-          if canSendPasswords {
-            HStack {
-              Spacer()
-              Button("Add Account…") { editing = .new }
+        DangerPage {
+          Form {
+            Section {
+              ForEach(accounts, content: row)
+            } footer: {
+              Footnote("These accounts belong to AMT, and not to the system on the computer.")
             }
-          } else {
-            NeedsEncryption()
+            if !canSendPasswords { NeedsEncryption() }
           }
+          .formStyle(.grouped)
+        } buttons: {
+          Button("Add Account…") { editing = .new }.disabled(!canSendPasswords)
+          Spacer()
+          CloseButton()
         }
-        .formStyle(.grouped)
       }
     case .new:
       PasswordForm(account: nil, isOwn: false, isShown: isEditing) { name, new, access in
         ask(
           DangerousChange(
-            title: "Add “\(name)”?",
+            title: "Add “\(name)” to “\(model.title)”?",
             message: access == .full
               ? "It can do everything with AMT, including locking you out."
               : "It can see and control this computer, and turn it off.",
-            button: "Add"
+            button: "Add", isAlarming: false
           ) {
             try await model.administer {
               try await $0.addAccount(name, password: new, access: access)
@@ -87,7 +86,7 @@ struct AccountsView: View {
       PasswordForm(account: account, isOwn: isOwn, isShown: isEditing) { name, new, _ in
         ask(
           DangerousChange(
-            title: "Change the password of “\(name)”?",
+            title: "Change the password of “\(name)” on “\(model.title)”?",
             message: "Save the new password somewhere safe first. If it's lost, AMT has to be "
               + "reset at the computer itself."
               + (isOwn ? " This app then uses the new one." : ""),
@@ -123,11 +122,11 @@ struct AccountsView: View {
   private func toggle(_ account: AMTAccount, _ name: String) {
     ask(
       DangerousChange(
-        title: "Turn \(account.isOn ? "off" : "on") “\(name)”?",
+        title: "Turn \(account.isOn ? "off" : "on") “\(name)” on “\(model.title)”?",
         message: account.isOn
           ? "Whoever or whatever uses it can't sign in to AMT until it's on again."
           : "It can sign in to AMT again with its old password.",
-        button: account.isOn ? "Turn Off" : "Turn On"
+        button: account.isOn ? "Turn Off" : "Turn On", isAlarming: account.isOn
       ) {
         try await model.administer { try await $0.setAccount(account, isOn: !account.isOn) }
       })
@@ -136,7 +135,7 @@ struct AccountsView: View {
   private func remove(_ account: AMTAccount, _ name: String) {
     ask(
       DangerousChange(
-        title: "Remove “\(name)”?",
+        title: "Remove “\(name)” from “\(model.title)”?",
         message: "Whoever or whatever uses it can't sign in to AMT any more. This can't be undone.",
         button: "Remove"
       ) { try await model.administer { try await $0.removeAccount(account) } })
@@ -173,34 +172,36 @@ struct PasswordForm: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        if let account {
-          LabeledContent("Account", value: account.name ?? "")
-        } else {
-          TextField("Name", text: $name)
-          Picker("Access", selection: $access) {
-            ForEach([AMTAccount.Access.remoteControl, .full], id: \.self) { Text($0.title) }
+    DangerPage {
+      Form {
+        Section {
+          if let account {
+            LabeledContent("Account", value: account.name ?? "")
+          } else {
+            TextField("Name", text: $name)
+            Picker("Access", selection: $access) {
+              ForEach([AMTAccount.Access.remoteControl, .full], id: \.self) { Text($0.title) }
+            }
           }
+          SecureField("New password", text: $password).textContentType(.newPassword)
+          SecureField("Again", text: $again).textContentType(.newPassword)
+        } footer: {
+          Footnote(
+            password.isEmpty || problem == nil
+              ? "8 to 32 characters, with a capital letter, a small letter, a digit and a symbol."
+              : problem ?? "")
         }
-        SecureField("New password", text: $password).textContentType(.newPassword)
-        SecureField("Again", text: $again).textContentType(.newPassword)
-      } footer: {
-        Footnote(
-          password.isEmpty || problem == nil
-            ? "8 to 32 characters, with a capital letter, a small letter, a digit and a symbol."
-            : problem ?? "")
       }
-      HStack {
-        Spacer()
-        Button("Back") { isShown = false }
-        Button(account == nil ? "Add…" : "Change…") {
-          save(account?.name ?? name, password, access)
-        }
-        .disabled(problem != nil)
+      .formStyle(.grouped)
+    } buttons: {
+      Spacer()
+      Button("Cancel") { isShown = false }.keyboardShortcut(.cancelAction)
+      Button(account == nil ? "Add…" : "Change…") {
+        save(account?.name ?? name, password, access)
       }
+      .keyboardShortcut(.defaultAction)
+      .disabled(problem != nil)
     }
-    .formStyle(.grouped)
   }
 }
 
@@ -220,12 +221,13 @@ struct AddressView: View {
         AddressForm(current: current) { new in
           ask(
             DangerousChange(
-              title: "Change AMT's network address?", message: warning(new, from: current),
+              title: "Change the network address of “\(model.title)”?",
+              message: warning(new, from: current),
               button: "Change Address"
             ) { try await model.setAddressing(new, from: current) })
         }
       } else {
-        ContentUnavailableView("AMT has no wired network here", systemImage: "network.slash")
+        NothingToChange(title: "AMT has no wired network here", systemImage: "network.slash")
       }
     }
   }
@@ -257,38 +259,41 @@ private struct AddressForm: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        LabeledContent("Address", value: current.address)
-        Picker("How it's set", selection: $new.mode) {
-          Text("Automatic (DHCP)").tag(Addressing.Mode.automatic)
-          // Needs Intel's software in that system, so it's only offered where it's in use
-          if current.mode == .sameAsSystem {
-            Text("Same as the system's").tag(Addressing.Mode.sameAsSystem)
+    DangerPage {
+      Form {
+        Section {
+          LabeledContent("Address", value: current.address)
+          Picker("How it's set", selection: $new.mode) {
+            Text("Automatic (DHCP)").tag(Addressing.Mode.automatic)
+            // Needs Intel's software in that system, so it's only offered where it's in use
+            if current.mode == .sameAsSystem {
+              Text("Same as the system's").tag(Addressing.Mode.sameAsSystem)
+            }
+            Text("Manual").tag(Addressing.Mode.manual)
           }
-          Text("Manual").tag(Addressing.Mode.manual)
+          if new.mode == .manual {
+            TextField("IP address", text: $new.address)
+            TextField("Subnet mask", text: $new.subnetMask)
+            TextField("Router", text: $new.gateway)
+            TextField("DNS server", text: $new.dns, prompt: Text("Optional"))
+            TextField("Second DNS server", text: $new.secondDNS, prompt: Text("Optional"))
+          }
+        } footer: {
+          Footnote(
+            new.problem
+              ?? (new.mode == .manual
+                ? "Pick an address that nothing else uses. The computer's system needs its own."
+                : "This is AMT's own wired connection."))
         }
-        if new.mode == .manual {
-          TextField("IP address", text: $new.address)
-          TextField("Subnet mask", text: $new.subnetMask)
-          TextField("Router", text: $new.gateway)
-          TextField("DNS server", text: $new.dns, prompt: Text("Optional"))
-          TextField("Second DNS server", text: $new.secondDNS, prompt: Text("Optional"))
-        }
-      } footer: {
-        Footnote(
-          new.problem
-            ?? (new.mode == .manual
-              ? "Pick an address that nothing else uses. The computer's system needs its own."
-              : "This is AMT's own wired connection."))
       }
-      HStack {
-        Spacer()
-        Button("Change…") { save(new) }
-          .disabled(new.problem != nil || new.isSameSetting(as: current))
-      }
+      .formStyle(.grouped)
+    } buttons: {
+      Spacer()
+      CloseButton(hasChanges: !new.isSameSetting(as: current))
+      Button("Change…") { save(new) }
+        .keyboardShortcut(.defaultAction)
+        .disabled(new.problem != nil || new.isSameSetting(as: current))
     }
-    .formStyle(.grouped)
   }
 }
 
@@ -305,7 +310,7 @@ struct WiFiView: View {
       if let wifi {
         WiFiForm(wifi: wifi, canSendPasswords: model.security.isEncrypted, model: model, ask: ask)
       } else {
-        ContentUnavailableView("AMT has no Wi-Fi here", systemImage: "wifi.slash")
+        NothingToChange(title: "AMT has no Wi-Fi here", systemImage: "wifi.slash")
       }
     }
   }
@@ -325,52 +330,57 @@ private struct WiFiForm: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        Picker(
-          "AMT uses Wi-Fi",
-          selection: Binding(get: { wifi.use }, set: { new in if let new { set(new) } })
-        ) {
-          if wifi.use == nil { Text("Unknown").tag(WiFi.Use?.none) }
-          ForEach(WiFi.Use.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
-        }
-      }
-      Section("Networks") {
-        if wifi.networks.isEmpty { Text("None").foregroundStyle(.secondary) }
-        ForEach(wifi.networks) { network in
-          LabeledContent {
-            Button("Remove…") { remove(network) }.accessibilityLabel("Remove \(network.ssid)")
-          } label: {
-            Text(network.ssid)
-            Text(network.security)
-          }
-        }
-      }
-      if canSendPasswords {
+    DangerPage {
+      Form {
         Section {
-          TextField("Network name", text: $ssid)
-          SecureField("Password", text: $password)
-          HStack {
-            Spacer()
-            Button("Add…", action: add).disabled(problem != nil)
+          Picker(
+            "AMT uses Wi-Fi",
+            selection: Binding(get: { wifi.use }, set: { new in if let new { set(new) } })
+          ) {
+            if wifi.use == nil { Text("Unknown").tag(WiFi.Use?.none) }
+            ForEach(WiFi.Use.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
           }
-        } header: {
-          Text("Add a network")
-        } footer: {
-          Footnote(ssid.isEmpty ? "For networks with a WPA2 password." : problem ?? "")
         }
-      } else {
-        NeedsEncryption()
+        Section("Networks") {
+          if wifi.networks.isEmpty { Text("None").foregroundStyle(.secondary) }
+          ForEach(wifi.networks) { network in
+            LabeledContent {
+              Button("Remove…") { remove(network) }.accessibilityLabel("Remove \(network.ssid)")
+            } label: {
+              Text(network.ssid)
+              Text(network.security)
+            }
+          }
+        }
+        if canSendPasswords {
+          Section {
+            TextField("Network name", text: $ssid)
+            SecureField("Password", text: $password)
+            HStack {
+              Spacer()
+              Button("Add…", action: add).disabled(problem != nil)
+            }
+          } header: {
+            Text("Add a network")
+          } footer: {
+            Footnote(ssid.isEmpty ? "For networks with a WPA2 password." : problem ?? "")
+          }
+        } else {
+          NeedsEncryption()
+        }
       }
+      .formStyle(.grouped)
+    } buttons: {
+      Spacer()
+      CloseButton(hasChanges: !ssid.isEmpty)
     }
-    .formStyle(.grouped)
   }
 
   private func set(_ use: WiFi.Use) {
     guard use != wifi.use else { return }
     ask(
       DangerousChange(
-        title: "Change when AMT uses Wi-Fi?",
+        title: "Change when AMT uses Wi-Fi on “\(model.title)”?",
         message: use == .off
           ? "AMT then answers only over a cable. If this computer has none, you lose the "
             + "connection."
@@ -383,8 +393,9 @@ private struct WiFiForm: View {
     let network = WiFi.Network(ssid: ssid)
     ask(
       DangerousChange(
-        title: "Add “\(ssid)”?",
-        message: "AMT keeps the password and connects to this network by itself.", button: "Add"
+        title: "Add “\(ssid)” to “\(model.title)”?",
+        message: "AMT keeps the password and connects to this network by itself.", button: "Add",
+        isAlarming: false
       ) {
         try await model.administer { try await $0.addNetwork(network, password: password) }
       })
@@ -393,7 +404,7 @@ private struct WiFiForm: View {
   private func remove(_ network: WiFi.Network) {
     ask(
       DangerousChange(
-        title: "Remove “\(network.ssid)”?",
+        title: "Remove “\(network.ssid)” from “\(model.title)”?",
         message: "AMT no longer connects to it. If you reach AMT through it now, you lose the "
           + "connection.",
         button: "Remove"
@@ -425,31 +436,34 @@ struct ConsentPolicyView: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        Picker(
-          "Someone at the computer has to agree",
-          selection: Binding(get: { choice ?? current }, set: { choice = $0 })
-        ) {
-          ForEach(ConsentPolicy.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+    DangerPage {
+      Form {
+        Section {
+          Picker(
+            "Someone at the computer has to agree",
+            selection: Binding(get: { choice ?? current }, set: { choice = $0 })
+          ) {
+            ForEach(ConsentPolicy.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+          }
+          .pickerStyle(.radioGroup)
+        } footer: {
+          Footnote("They agree by reading you a code from the computer's own display.")
         }
-        .pickerStyle(.radioGroup)
-      } footer: {
-        Footnote("They agree by reading you a code from the computer's own display.")
       }
-      HStack {
-        Spacer()
-        Button("Change…") { if let choice { change(to: choice) } }
-          .disabled(choice == nil || choice == current)
-      }
+      .formStyle(.grouped)
+    } buttons: {
+      Spacer()
+      CloseButton(hasChanges: choice != nil && choice != current)
+      Button("Change…") { if let choice { change(to: choice) } }
+        .keyboardShortcut(.defaultAction)
+        .disabled(choice == nil || choice == current)
     }
-    .formStyle(.grouped)
   }
 
   private func change(to policy: ConsentPolicy) {
     ask(
       DangerousChange(
-        title: "Change who has to agree?",
+        title: "Change who has to agree on “\(model.title)”?",
         message: policy == .never
           ? "Anyone with the AMT password can then see and control this computer without anybody "
             + "there knowing."
@@ -476,17 +490,22 @@ struct FeaturesView: View {
   let ask: Ask
 
   var body: some View {
-    Form {
-      Section {
-        row(.screen, "Remote screen (KVM)", model.status.remoteScreen)
-        row(.console, "Text console (Serial over LAN)", model.status.serialOverLAN)
-        row(.storage, "Storage redirection", model.status.storageRedirection)
-        row(.port, "Redirection port", model.status.redirectionPort)
-      } footer: {
-        Footnote("The first three work only while the redirection port is on.")
+    DangerPage {
+      Form {
+        Section {
+          row(.screen, "Remote screen (KVM)", model.status.remoteScreen)
+          row(.console, "Text console (Serial over LAN)", model.status.serialOverLAN)
+          row(.storage, "Storage redirection", model.status.storageRedirection)
+          row(.port, "Redirection port", model.status.redirectionPort)
+        } footer: {
+          Footnote("The first three work only while the redirection port is on.")
+        }
       }
+      .formStyle(.grouped)
+    } buttons: {
+      Spacer()
+      CloseButton()
     }
-    .formStyle(.grouped)
   }
 
   @ViewBuilder private func row(_ feature: RemoteFeature, _ title: String, _ isOn: Bool?)
@@ -513,9 +532,9 @@ struct FeaturesView: View {
       }
     ask(
       DangerousChange(
-        title: "Turn \(isOn ? "off" : "on") \(title)?",
+        title: "\(title): turn it \(isOn ? "off" : "on") for “\(model.title)”?",
         message: isOn ? off : "Anyone with the AMT password can then use it.",
-        button: isOn ? "Turn Off" : "Turn On"
+        button: isOn ? "Turn Off" : "Turn On", isAlarming: isOn
       ) { try await model.setFeature(feature, isOn: !isOn) })
   }
 }

@@ -92,6 +92,33 @@ struct HardwareView: View {
   }
 }
 
+struct LogsView: View {
+  @Bindable var model: ComputerModel
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Picker("Show", selection: $model.log) {
+          Text("Events").tag(ComputerModel.Log.events)
+          Text("Security Log").tag(ComputerModel.Log.security)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        Spacer()
+        Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.loadDetails() } }
+          .labelStyle(.iconOnly)
+          .help("Read the list again")
+      }
+      .padding(12)
+      switch model.log {
+      case .events: EventsView(model: model)
+      case .security: SecurityLogView(model: model)
+      }
+    }
+  }
+}
+
 struct EventsView: View {
   let model: ComputerModel
 
@@ -165,10 +192,10 @@ struct SecurityLogView: View {
 extension ComputerModel.Tab {
   var title: String {
     switch self {
-    case .status: "Status"
+    case .overview: "Overview"
     case .hardware: "Hardware"
-    case .events: "Events"
-    case .securityLog: "Security Log"
+    case .logs: "Logs"
+    case .amt: "AMT"
     }
   }
 }

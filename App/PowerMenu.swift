@@ -66,7 +66,7 @@ private struct PowerConfirmation: ViewModifier {
 
   func body(content: Content) -> some View {
     content.alert(
-      asking.map { "\($0.title)?" } ?? "",
+      asking?.question(about: "“\(model.title)”") ?? "",
       isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
       presenting: asking
     ) { action in
@@ -97,6 +97,20 @@ extension PowerAction {
     case .restartIntoSetup: "Restart into BIOS Setup"
     case .onFrom(let device): "Power On from \(device.phrase)"
     case .restartFrom(let device): "Force Restart from \(device.phrase)"
+    }
+  }
+
+  func question(about name: String) -> String {
+    switch self {
+    case .on: "Turn on \(name)?"
+    case .shutDown: "Shut down \(name)?"
+    case .restart: "Restart \(name)?"
+    case .forceOff: "Force off \(name)?"
+    case .forceRestart: "Force \(name) to restart?"
+    case .onIntoSetup: "Turn on \(name) into BIOS setup?"
+    case .restartIntoSetup: "Force \(name) to restart into BIOS setup?"
+    case .onFrom(let device): "Turn on \(name) from \(device.name)?"
+    case .restartFrom(let device): "Force \(name) to restart from \(device.name)?"
     }
   }
 

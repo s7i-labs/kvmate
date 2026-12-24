@@ -39,6 +39,11 @@ struct HelpView: View {
         + "remembers your answer and warns you if the certificate changes."
     ),
     (
+      "Open a computer",
+      "Double-click a saved computer to connect and open its remote screen. Checkup, on its "
+        + "Overview page, lists what could keep the remote screen from working."
+    ),
+    (
       "The code on the display",
       "Some computers want someone in front of them to agree. They show a six-digit code on "
         + "their own display, and you type it here."
@@ -48,6 +53,11 @@ struct HelpView: View {
       "Click the remote screen and type. Shortcuts with Command stay on this Mac. The Keys menu "
         + "has the others, such as Ctrl-Alt-Del. Paste shows you the text and then types it, as "
         + "on a US keyboard."
+    ),
+    (
+      "Copy text from the screen",
+      "Choose Select Text in the Computer menu, such as for an error message in BIOS setup. The "
+        + "picture pauses, and you can drag over its text and copy it. This Mac reads the text itself."
     ),
     (
       "Power",
@@ -66,6 +76,13 @@ struct HelpView: View {
       """
     ),
     (
+      "Menu bar, notifications and Shortcuts",
+      "In Settings you can show KVMate in the menu bar, and be notified when a connected computer "
+        + "turns on or off, stops answering, or records a hardware warning. That works while KVMate "
+        + "is open and this Mac is awake. In Shortcuts, Spotlight and Siri you can check a computer, "
+        + "turn it on, shut it down or open its screen. Changing power always asks you first."
+    ),
+    (
       "Hardware and events",
       "Hardware lists what the computer reported when it last started. Events are what its BIOS "
         + "and sensors told AMT, such as a failed start or overheating. What is "
@@ -73,13 +90,13 @@ struct HelpView: View {
     ),
     (
       "Security log",
-      "This is AMT's own record of what was done with it, such as sign-ins that failed and "
+      "On the Logs page. This is AMT's own record of what was done with it, such as sign-ins that failed and "
         + "settings that changed. It's empty if the computer's AMT doesn't keep one."
     ),
     (
-      "The Danger menu",
+      "Danger",
       """
-      This changes AMT itself: its accounts and passwords, network address, Wi-Fi, consent and remote features. A mistake can lock you out until someone resets AMT at the computer, so each change asks you first.
+      On the AMT page, and in the Computer menu. This changes AMT itself: its accounts and passwords, network address, Wi-Fi, consent and remote features. A mistake can lock you out until someone resets AMT at the computer, so each change asks you first.
       Save a new password somewhere safe before you change it. The app sends new passwords only over an encrypted connection.
       After a change of address, connect to the computer at the new one.
       """

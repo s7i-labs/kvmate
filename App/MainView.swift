@@ -5,23 +5,27 @@ struct MainView: View {
   static let window = "main"
 
   @Bindable var library: Library
+  @Environment(\.openWindow) private var openWindow
 
   var body: some View {
     NavigationSplitView {
-      List(library.computers, selection: $library.selection) { model in
-        ComputerRow(model: model).contextMenu { RowItems(library: library, model: model) }
-      }
-      .onDeleteCommand { library.removing = library[library.selection] }
-      .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
-      .toolbar {
-        Menu("Add", systemImage: "plus") {
-          Button("New Computer") { library.add() }
-          Button("Find Computers…") { library.isFinding = true }
+      List(library.computers, selection: $library.selection) { ComputerRow(model: $0) }
+        .contextMenu(forSelectionType: Computer.ID.self) { chosen in
+          if let model = library[chosen.first] { RowItems(library: library, model: model) }
+        } primaryAction: { chosen in
+          if let model = library[chosen.first] { open(model) }
         }
-        // With its arrow it doesn't fit above the sidebar
-        .menuIndicator(.hidden)
-        .help("Add a computer")
-      }
+        .onDeleteCommand { library.removing = library[library.selection] }
+        .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 230)
+        .toolbar {
+          Menu("Add", systemImage: "plus") {
+            Button("New Computer") { library.add() }
+            Button("Find Computers…") { library.isFinding = true }
+          }
+          // With its arrow it doesn't fit above the sidebar
+          .menuIndicator(.hidden)
+          .help("Add a computer")
+        }
     } detail: {
       if let model = library[library.selection] {
         ComputerView(library: library, model: model).id(model.id)
@@ -29,7 +33,17 @@ struct MainView: View {
         ContentUnavailableView("Choose a computer", systemImage: "desktopcomputer")
       }
     }
-    .frame(minWidth: 640, minHeight: 440)
+    // macOS 26 puts the tabs in the toolbar. Narrower, they push the Power menu out.
+    .frame(minWidth: 700, minHeight: 440)
+    .onAppear {
+      library.openWindow = { [openWindow] window, computer in
+        if let computer {
+          openWindow(id: window, value: computer)
+        } else {
+          openWindow(id: window)
+        }
+      }
+    }
     .sheet(isPresented: $library.isFinding) { FindView(library: library) }
     .alert(
       "Remove “\(library.removing?.title ?? "")”?",
@@ -41,6 +55,14 @@ struct MainView: View {
       Button("Cancel", role: .cancel) {}
     } message: { _ in
       Text("This Mac forgets its address, password and certificate. The computer isn't changed.")
+    }
+  }
+
+  /// Straight to the remote screen, unless something has to be settled first
+  private func open(_ model: ComputerModel) {
+    library.selection = model.id
+    if model.phase == .connected ? model.status.screenReady : model.canConnectUnattended {
+      openWindow(id: ScreenWindow.id, value: model.id)
     }
   }
 }
@@ -110,67 +132,71 @@ extension ComputerModel {
   }
 }
 
-/// The chosen computer: signing in, or its status
+/// The chosen computer: signing in, or its pages
 struct ComputerView: View {
   let library: Library
   @Bindable var model: ComputerModel
-  @State private var asking: PowerAction?
-
-  private var showDemo: (() -> Void)? {
-    library.hasSavedComputers ? nil : { library.showDemo() }
-  }
+  @State private var isEditing = false
 
   var body: some View {
     Group {
       if model.phase == .connected {
         ConnectedView(model: model)
-          .toolbar {
-            PowerMenu(model: model, asking: $asking)
-            DangerMenu(model: model)
-          }
+      } else if model.isKnown, !isEditing {
+        SavedView(library: library, model: model, isEditing: $isEditing)
       } else {
         SignInView(
-          model: model, showDemo: showDemo,
+          model: model, showDemo: library.hasSavedComputers ? nil : { library.showDemo() },
           find: library.hasSavedComputers ? nil : { library.isFinding = true })
       }
     }
     .navigationTitle(model.title)
-    .powerConfirmation(model, asking: $asking)
+    .questionAlert(model)
+    .powerConfirmation(model, asking: $model.asking)
     .sheet(item: $model.danger) { DangerSheet(model: model, danger: $0) }
+    // The other windows show problems while they're open, and signing in shows its own
+    .problemAlert(
+      model,
+      isActive: model.phase == .connected && model.screen.phase == .idle
+        && model.console.phase == .idle
+    )
+    .onChange(of: model.phase) { if model.phase == .connected { isEditing = false } }
     .focusedSceneValue(\.computer, model)
-    .focusedSceneValue(\.asking, $asking)
+    .focusedSceneValue(\.asking, $model.asking)
   }
 }
 
 private struct ConnectedView: View {
   @Bindable var model: ComputerModel
+  @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    VStack(spacing: 0) {
-      // In the toolbar it would push the menus out of a small window
-      Picker("Show", selection: $model.tab) {
-        ForEach(ComputerModel.Tab.allCases, id: \.self) { Text($0.title) }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .fixedSize()
-      .padding(.vertical, 10)
-      switch model.tab {
-      case .status: StatusView(model: model)
-      case .hardware: HardwareView(model: model)
-      case .events: EventsView(model: model)
-      case .securityLog: SecurityLogView(model: model)
+    TabView(selection: $model.tab) {
+      ForEach(ComputerModel.Tab.allCases, id: \.self) { tab in
+        page(tab).tabItem { Text(tab.title) }.tag(tab)
       }
     }
+    .padding(.top, 8)
     .toolbar {
-      if model.tab == .events || model.tab == .securityLog {
-        ToolbarItem {
-          Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.loadDetails() } }
-            .help("Read the list again")
+      ToolbarItemGroup {
+        Button("Remote Screen", systemImage: "display") {
+          openWindow(id: ScreenWindow.id, value: model.id)
         }
+        .help("Open the remote screen")
+        .disabled(!model.status.screenReady)
+        PowerMenu(model: model, asking: $model.asking)
       }
     }
-    .task(id: model.tab) { await model.loadDetails() }
+    .task(id: [AnyHashable(model.tab), AnyHashable(model.log)]) { await model.loadDetails() }
+  }
+
+  @ViewBuilder private func page(_ tab: ComputerModel.Tab) -> some View {
+    switch tab {
+    case .overview: OverviewView(model: model)
+    case .hardware: HardwareView(model: model)
+    case .logs: LogsView(model: model)
+    case .amt: AMTView(model: model)
+    }
   }
 }
 
@@ -227,32 +253,23 @@ struct SignInView: View {
 
   var body: some View {
     Form {
-      if model.computer.isDemo {
-        Text("The demo is a pretend computer inside this app. It doesn't use the network.")
-      } else {
-        fields
-      }
-
-      if model.doNotDisturb {
+      if showDemo != nil {
         Section {
-          DoNotDisturbToggle(model: model)
-        } footer: {
-          Text("The app leaves this computer alone until you turn this off.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          VStack(alignment: .leading, spacing: 6) {
+            Text("See and control a computer that has Intel AMT").font(.headline)
+            Text(
+              "AMT works even when the computer's system doesn't. It has to be set up once first.")
+            Link(
+              "How to Set Up Intel AMT", destination: URL(string: "https://kvmate.s7i.dev/setup")!)
+          }
         }
       }
-      if let problem = model.problem {
-        WarningLabel(problem, systemImage: "exclamationmark.triangle.fill", color: .red)
-      }
+      fields
+
+      SignInProblems(model: model)
       HStack {
-        if let showDemo, !model.computer.isDemo {
-          Button("Try the Demo", action: showDemo).disabled(isConnecting)
-        }
-        if let find, !model.computer.isDemo {
-          Button("Find Computers…", action: find).disabled(isConnecting)
-        }
+        if let find { Button("Find Computers…", action: find).disabled(isConnecting) }
+        if let showDemo { Button("Try the Demo", action: showDemo).disabled(isConnecting) }
         Spacer()
         if isConnecting {
           ProgressView().controlSize(.small)
@@ -264,7 +281,33 @@ struct SignInView: View {
       }
     }
     .formStyle(.grouped)
-    .alert(
+  }
+
+  private var fields: some View {
+    Section {
+      TextField("Name", text: $model.name, prompt: Text("Optional"))
+      TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
+      TextField("AMT user name", text: $model.username)
+        .textContentType(.username)
+      SecureField("AMT password", text: $model.password)
+        .textContentType(.password)
+        .onSubmit(model.connect)
+      Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
+    } footer: {
+      Text(
+        "This is the password from AMT's own setup, not the one for the system on the computer."
+      )
+      .font(.callout)
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .disabled(isConnecting)
+  }
+}
+
+extension View {
+  func questionAlert(_ model: ComputerModel) -> some View {
+    alert(
       model.question?.title ?? "",
       isPresented: Binding(
         get: { model.question != nil }, set: { if !$0 { model.question = nil } }),
@@ -277,25 +320,6 @@ struct SignInView: View {
     } message: { question in
       Text(question.explanation)
     }
-  }
-
-  private var fields: some View {
-    Section {
-      TextField("Name", text: $model.name, prompt: Text("Optional"))
-      TextField("Address", text: $model.host, prompt: Text("Name or IP address"))
-      TextField("User name", text: $model.username)
-        .textContentType(.username)
-      SecureField("Password", text: $model.password)
-        .textContentType(.password)
-        .onSubmit(model.connect)
-      Toggle("Remember password in Keychain", isOn: $model.remembersPassword)
-    } footer: {
-      Text("The connection is encrypted if the computer can. If it can't, you're asked first.")
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .disabled(isConnecting)
   }
 }
 
@@ -344,101 +368,10 @@ extension ComputerModel.Question {
   }
 }
 
-struct StatusView: View {
-  @Bindable var model: ComputerModel
-  @Environment(\.openWindow) private var openWindow
-  @State private var asksToEnable = false
-  @State private var asksToEnableConsole = false
-
-  private var status: AMTStatus { model.status }
-
-  var body: some View {
-    Form {
-      Section(status.hostName.flatMap { $0.isEmpty ? nil : $0 } ?? model.host) {
-        LabeledContent("Power") {
-          HStack {
-            Circle().fill(status.power == .on ? .green : .secondary).frame(width: 8)
-            Text(status.power.text)
-          }
-        }
-        if !model.computer.isDemo {
-          LabeledContent("Address", value: model.host)
-          LabeledContent("Connection") {
-            EncryptionLabel(isEncrypted: model.security.isEncrypted)
-          }
-        }
-        if model.isStale {
-          WarningLabel(
-            "AMT isn't answering. This may be out of date.", systemImage: "wifi.exclamationmark",
-            color: .orange)
-        }
-        DoNotDisturbToggle(model: model)
-        HStack {
-          Button("Disconnect", action: model.disconnect)
-          Spacer()
-          if model.isWorking { ProgressView().controlSize(.small) }
-          if status.consoleReady {
-            Button("Open Text Console") { openWindow(id: ConsoleWindow.id, value: model.id) }
-              .help(ConsoleWindow.explanation)
-          }
-          if status.screenReady {
-            Button("Open Remote Screen") { openWindow(id: ScreenWindow.id, value: model.id) }
-              .keyboardShortcut(.defaultAction)
-          } else {
-            Button("Turn On Remote Screen…") { asksToEnable = true }.disabled(model.isWorking)
-          }
-        }
-      }
-      Section("Intel AMT") {
-        LabeledContent("Version", value: status.version ?? "Unknown")
-        LabeledContent("Control mode", value: status.controlMode.text)
-        LabeledContent(
-          "Consent at the computer",
-          value: status.consentRequired.text(yes: "Required", no: "Not required"))
-      }
-      Section("Remote features") {
-        LabeledContent("Remote screen (KVM)", value: status.remoteScreen.onOff)
-        LabeledContent("Redirection port", value: status.redirectionPort.onOff)
-        LabeledContent("Text console (Serial over LAN)") {
-          HStack {
-            Text(status.serialOverLAN.onOff)
-            // Nil when this AMT has none
-            if !status.consoleReady, status.serialOverLAN != nil {
-              Button("Turn On…") { asksToEnableConsole = true }.disabled(model.isWorking)
-                .help(ConsoleWindow.explanation)
-            }
-          }
-        }
-        LabeledContent("Storage redirection", value: status.storageRedirection.onOff)
-      }
-    }
-    .formStyle(.grouped)
-    .alert("Turn on the remote screen?", isPresented: $asksToEnable) {
-      Button("Turn On") { Task { await model.enableRemoteScreen() } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text(
-        "This changes AMT's settings on the computer: the redirection port and the remote screen "
-          + "(KVM) are turned on, and stay on. Anyone with the AMT password can then use them.")
-    }
-    .alert("Turn on the text console?", isPresented: $asksToEnableConsole) {
-      Button("Turn On") { Task { await model.enableConsole() } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text(
-        "This changes AMT's settings on the computer: the redirection port and Serial over LAN are "
-          + "turned on, and stay on. Anyone with the AMT password can then use them.")
-    }
-    // The other windows show problems while they're open
-    .problemAlert(
-      model, isActive: model.screen.phase == .idle && model.console.phase == .idle)
-  }
-}
-
 extension View {
   func problemAlert(_ model: ComputerModel, isActive: Bool = true) -> some View {
     alert(
-      "That didn't work",
+      "There's a problem with “\(model.title)”",
       isPresented: Binding(
         get: { isActive && model.problem != nil }, set: { if !$0 { model.problem = nil } })
     ) {

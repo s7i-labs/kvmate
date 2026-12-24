@@ -5,11 +5,18 @@ import Observation
 @MainActor @Observable
 final class Library {
   private(set) var computers: [ComputerModel] = []
-  var selection: Computer.ID?
+  var selection: Computer.ID? {
+    didSet { settings.set(selection?.uuidString, forKey: "selection") }
+  }
   /// Waiting for the person to agree
   var removing: ComputerModel?
   /// The search for computers is on screen
   var isFinding = false
+
+  /// Opens a window, for what isn't a view: a window's ID, and which computer it shows
+  @ObservationIgnored var openWindow: ((String, Computer.ID?) -> Void)?
+  @ObservationIgnored var onNews: (ComputerModel, News) -> Void = { _, _ in }
+  @ObservationIgnored var watchesEvents: () -> Bool = { false }
 
   private let settings: UserDefaults
   private let passwords: any PasswordStore
@@ -26,7 +33,14 @@ final class Library {
       .flatMap { try? JSONDecoder().decode([Computer].self, from: $0) }
     for computer in saved ?? [] { append(computer) }
     if computers.isEmpty { add() }
-    selection = computers.first?.id
+    let last = settings.string(forKey: "selection").flatMap(UUID.init)
+    selection = (self[last] ?? computers.first)?.id
+  }
+
+  func connectAll() {
+    for model in computers where model.canConnectUnattended && !model.computer.isDemo {
+      model.connect()
+    }
   }
 
   var hasSavedComputers: Bool {
@@ -40,6 +54,8 @@ final class Library {
     let model = ComputerModel(computer: computer, passwords: passwords, ports: ports) {
       [weak self] old in self?.changed(from: old)
     }
+    model.onNews = { [weak self, weak model] news in if let model { self?.onNews(model, news) } }
+    model.watchesEvents = { [weak self] in self?.watchesEvents() ?? false }
     computers.append(model)
     return model
   }
