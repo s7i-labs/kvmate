@@ -134,6 +134,8 @@ li + li { margin-top: 0.75rem; }
 
 .field { background: var(--field); }
 .field h2 { color: var(--on-field); }
+.field h3 { color: var(--on-field); }
+.field .more { margin-top: 2.5rem; border: 0; padding: 0; }
 .field p { color: var(--on-field-soft); }
 .field a { color: var(--on-field); }
 
@@ -145,6 +147,7 @@ li + li { margin-top: 0.75rem; }
 
 @media (min-width: 56rem) {
   .look { grid-template-columns: 2fr 1fr; }
+  .steps + .more { grid-template-columns: repeat(3, 1fr); }
   .step { grid-template-columns: 5fr 7fr; gap: clamp(2.5rem, 6vw, 5rem); }
   .step:nth-child(even) { grid-template-columns: 1fr 1fr; }
   .step:nth-child(even) .step-text { order: 1; }

@@ -12,7 +12,7 @@ struct HelpView: View {
     (
       "Set up AMT on the computer",
       """
-      With a display and keyboard connected to it. Names and keys differ between makers.
+      With a display and keyboard connected to it. Names and keys differ between makers. Install the newest BIOS from the computer's maker first, because that's how security fixes for AMT arrive.
       1. In its BIOS setup, check that Intel AMT is on.
       2. Restart and open AMT's own menu, called MEBx. The key is often Ctrl-P, or F6 on some HP models.
       3. Sign in. On a new computer the password is admin, and you choose your own next.

@@ -33,7 +33,7 @@
       <div class="pitch">
         <h1>Your PC may already have a built-in KVM</h1>
         <p class="easy">KVMate makes it easy to use from your Mac.</p>
-        <p class="lede">It's called <strong>Intel&nbsp;AMT</strong>, and many business PCs have it. It lets you use a PC's screen, keyboard and mouse from another computer, and turn it on or off, even when its system won't start. There's no extra box to buy.</p>
+        <p class="lede">It's called <strong>Intel&nbsp;AMT</strong>, and many business PCs have it. It lets you use a PC's screen, keyboard and mouse from another computer, and turn it on or off, even when its system won't start. There's no KVM box to buy.</p>
         <p class="actions"><a class="button" href="#check">Check if your PC has AMT</a> <span class="soon">Coming soon to the App Store</span></p>
         <p class="needs">It only works with computers that have AMT. Free, with no account. For Mac with macOS 15 or later.</p>
       </div>
@@ -42,7 +42,7 @@
     <main>
       <section class="band" aria-labelledby="stages">
         <h2 id="stages">Use it at every stage, even when it's stuck</h2>
-        <p class="intro">AMT is part of the computer's hardware, so it works before Windows or Linux starts, and when they don't.</p>
+        <p class="intro">AMT is part of the computer's hardware, so it works before Windows or Linux starts, and when they don't. If you know IPMI or iLO from servers, it's the same idea in an office PC.</p>
         <ol class="stages">
           <li><h3>It's off</h3><p>Turn it on</p></li>
           <li><h3>It's starting</h3><p>Watch it start</p></li>
@@ -55,7 +55,7 @@
 
       <section class="band raised" aria-labelledby="check">
         <h2 id="check">Does your computer have Intel AMT?</h2>
-        <p class="intro">Mostly business desktops and laptops sold with Intel vPro do. KVMate can't add it to one that doesn't.</p>
+        <p class="intro">It's mostly in business PCs sold with Intel vPro, including many of the small used ones people buy as home servers. Some HP EliteDesk, Dell OptiPlex and Lenovo ThinkCentre models have it. KVMate can't add it to a computer that doesn't.</p>
         <ol class="plan">
           <li>
             <h3>Look for it</h3>
@@ -76,12 +76,25 @@
           <figcaption>This is it on an HP desktop, under Advanced, Remote Management Options.</figcaption>
         </figure>
         <div>
-          <h3>Not sure?</h3>
-          <p>A vPro sticker is a good sign, but not proof. Ask the maker about your exact model, and whether its AMT has the remote screen, called KVM.</p>
+          <h3>Buying one?</h3>
+          <p>Ask the seller for a picture of this page. A vPro sticker is a good sign, but not proof. On newer models, look for vPro Enterprise. Intel says vPro Essentials doesn't include the full remote screen.</p>
+          <h3>Has a graphics card?</h3>
+          <p>The remote screen only shows Intel's built-in graphics, not a separate card.</p>
           <h3>No such computer yet?</h3>
           <p>The app has a demo to look around in.</p>
         </div>
         </div>
+      </section>
+
+      <section class="band field" aria-labelledby="safe">
+        <h2 id="safe">Is it safe to turn on?</h2>
+        <p class="intro">It's a fair question. AMT can control the whole computer, and in 2017 Intel had to fix a serious hole in it. New computers come with AMT not set up, so using it is your choice. If you do:</p>
+        <ul class="more">
+          <li><h3>Update the BIOS first</h3><p>Install the newest one from the computer's maker. That's how fixes for AMT arrive. If there's none for an old model, leave AMT off.</p></li>
+          <li><h3>Keep it at home</h3><p>Use it on a network you trust. Never open it to the internet, for example with port forwarding on your router.</p></li>
+          <li><h3>Choose a strong password</h3><p>Anyone who has it can control the computer. KVMate can keep it in your Mac's Keychain.</p></li>
+          <li><h3>Let KVMate watch the connection</h3><p>It uses encryption when the computer offers it and asks you when it doesn't. It warns you if the computer's certificate changes.</p></li>
+        </ul>
       </section>
 
       <section class="band" aria-labelledby="inside">
@@ -90,13 +103,14 @@
 {{ features }}
         </ul>
         <ul class="more">
+          <li><h3>Coming from MeshCommander?</h3><p>Import your list of computers. You type the passwords again.</p></li>
           <li><h3>Every key you need</h3><p>Use your Mac's keyboard and mouse. The Keys menu has the rest, such as Ctrl-Alt-Del, F1 to F12 and the Windows key.</p></li>
           <li><h3>Copy text off the screen</h3><p>Select an error message, even in BIOS setup, and copy it. Paste works too, and you see the text before it's typed.</p></li>
-          <li><h3>A text console</h3><p>For Linux servers and other systems that use the serial port.</p></li>
+          <li><h3>No display connected?</h3><p>Many PCs then draw nothing, and the remote screen stays black. A checkup tells you. A small plug that acts as a display fixes it.</p></li>
+          <li><h3>A text console</h3><p>Serial over LAN, for Linux servers and other systems that use the serial port.</p></li>
           <li><h3>See what's inside</h3><p>Model, serial number, processor, memory and disks, and what the hardware recorded, such as a failed start.</p></li>
           <li><h3>Shortcuts and Siri</h3><p>Turn a computer on or open its screen from Shortcuts, Spotlight, Siri or the menu bar.</p></li>
           <li><h3>Do Not Disturb</h3><p>Updating the BIOS? KVMate leaves that computer alone until you say so.</p></li>
-          <li><h3>Coming from MeshCommander?</h3><p>Import your list of computers. You type the passwords again.</p></li>
           <li><h3>Settings for AMT itself</h3><p>Change its passwords, accounts and network. They're kept apart under Danger, because a mistake can lock you out.</p></li>
         </ul>
       </section>
