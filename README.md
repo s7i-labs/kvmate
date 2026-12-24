@@ -32,8 +32,8 @@ What comes next is in [docs/PLAN.md](docs/PLAN.md).
 ## Limits today
 
 - **Encryption depends on the computer.** The app uses it whenever it's offered, and firmware 16.1 and later
-  accepts nothing else. Older computers may only offer unencrypted connections: the app asks first. So far
-  this has been tested with the fake only.
+  accepts nothing else. Older computers may only offer unencrypted connections: the app asks first. Tested
+  on one real computer, with AMT 16.1.42.
 - No support for the consent code that some computers ask for.
 - One computer at a time, and keys go by their place on a US keyboard.
 - Power actions act like the physical buttons: the system isn't shut down first.
