@@ -1,5 +1,5 @@
 {
-  description = "AMT Remote";
+  description = "KVMate";
 
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 

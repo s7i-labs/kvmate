@@ -1,5 +1,5 @@
 # XcodeGen makes the Xcode project from this, so the project isn't checked in. New files need no entry here.
-name: AMTRemote
+name: KVMate
 options:
   createIntermediateGroups: true
   developmentLanguage: en
@@ -23,7 +23,7 @@ targets:
     sources: [AMTKit]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.amt-remote.AMTKit
+        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.kvmate.AMTKit
 
   # Plays a computer with AMT, for tests and for trying the app
   FakeAMT:
@@ -32,7 +32,7 @@ targets:
     sources: [FakeAMT]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.amt-remote.FakeAMT
+        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.kvmate.FakeAMT
 
   fake-amt:
     type: tool
@@ -42,9 +42,9 @@ targets:
       - target: FakeAMT
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.amt-remote.fake-amt
+        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.kvmate.fake-amt
 
-  AMTRemote:
+  KVMate:
     type: application
     platform: macOS
     sources:
@@ -59,12 +59,12 @@ targets:
       - sdk: libz.tbd
     settings:
       base:
-        # The name and the ID wait for the owner's decision. The ID can't change after the first upload.
-        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.amt-remote
-        PRODUCT_NAME: AMT Remote
-        PRODUCT_MODULE_NAME: AMTRemote
+        # The ID can't change after the first upload.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.kvmate
+        PRODUCT_NAME: KVMate
+        PRODUCT_MODULE_NAME: KVMate
         INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/AMTRemote.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/KVMate.entitlements
         ENABLE_HARDENED_RUNTIME: true
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
@@ -78,21 +78,21 @@ targets:
       - path: AppTests
       - path: App
         includes: ["*.swift"]
-        excludes: [AMTRemoteApp.swift]
+        excludes: [KVMateApp.swift]
     dependencies:
       - target: AMTKit
       - target: FakeAMT
       - sdk: libz.tbd
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.amt-remote.Tests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.s7i.kvmate.Tests
         GENERATE_INFOPLIST_FILE: true
 
 schemes:
-  AMTRemote:
+  KVMate:
     build:
       targets:
-        AMTRemote: all
+        KVMate: all
         Tests: [test]
     test:
       targets:

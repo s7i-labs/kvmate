@@ -17,7 +17,7 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     case closed(AMTError)
   }
 
-  private static let log = Logger(subsystem: "dev.s7i.amt-remote", category: "screen")
+  private static let log = Logger(subsystem: "dev.s7i.kvmate", category: "screen")
   private static let handshakeTimeout = 15.0
   private static let keepAliveInterval = 30.0
 

@@ -122,7 +122,7 @@ final class AssistantServer {
   /// The only version spoken. It has no handshake: each request says all it needs.
   private static let version = "2026-07-28"
   private static let info: [String: Any] = [
-    "name": "amt-remote", "title": "AMT Remote",
+    "name": "kvmate", "title": "KVMate",
     "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1",
   ]
 

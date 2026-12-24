@@ -42,17 +42,6 @@ final class LibraryTests: XCTestCase {
     XCTAssertEqual(library.computers.count, 1, "Added a second empty one")
   }
 
-  func testTakesOverTheComputerOfTheFirstVersion() {
-    settings.set("Server", forKey: "host")
-    settings.set("someone", forKey: "username")
-    settings.set(["server": "AA:BB"], forKey: "security")
-    passwords.save("secret", host: "Server", username: "someone")
-    let model = library().computers[0]
-    XCTAssertEqual(model.computer.host, "Server")
-    XCTAssertEqual(model.computer.trust, "AA:BB")
-    XCTAssertEqual(model.password, "secret")
-  }
-
   func testKeepsSeveralComputersApart() throws {
     try save([computer("one", trust: "AA"), computer("two", trust: "BB")])
     passwords.save("1", host: "one", username: "admin")

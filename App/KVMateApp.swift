@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct AMTRemoteApp: App {
+struct KVMateApp: App {
   @NSApplicationDelegateAdaptor private var delegate: AppDelegate
   @State private var library: Library
   @State private var server: AssistantServer
@@ -13,7 +13,7 @@ struct AMTRemoteApp: App {
   }
 
   var body: some Scene {
-    Window("AMT Remote", id: MainView.window) { MainView(library: library) }
+    Window("KVMate", id: MainView.window) { MainView(library: library) }
       .defaultSize(width: 760, height: 620)
       .commands { AppCommands(library: library) }
 
@@ -31,7 +31,7 @@ struct AMTRemoteApp: App {
 
     Settings { SettingsView(server: server) }
 
-    Window("AMT Remote Help", id: HelpView.window) { HelpView() }
+    Window("KVMate Help", id: HelpView.window) { HelpView() }
       .defaultSize(width: 560, height: 640)
       .restorationBehavior(.disabled)
       .defaultLaunchBehavior(.suppressed)

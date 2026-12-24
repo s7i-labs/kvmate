@@ -22,21 +22,9 @@ final class Library {
     self.ports = ports
     let saved = settings.data(forKey: "computers")
       .flatMap { try? JSONDecoder().decode([Computer].self, from: $0) }
-    for computer in saved ?? Self.fromFirstVersion(settings) { append(computer) }
+    for computer in saved ?? [] { append(computer) }
     if computers.isEmpty { add() }
     selection = computers.first?.id
-  }
-
-  /// The first version knew one computer
-  private static func fromFirstVersion(_ settings: UserDefaults) -> [Computer] {
-    guard let host = settings.string(forKey: "host"), !host.isEmpty else { return [] }
-    var computer = Computer()
-    computer.host = host
-    computer.username = settings.string(forKey: "username") ?? "admin"
-    computer.remembersPassword = settings.object(forKey: "remembersPassword") as? Bool ?? true
-    computer.trust =
-      (settings.dictionary(forKey: "security") as? [String: String])?[host.lowercased()]
-    return [computer]
   }
 
   var hasSavedComputers: Bool {

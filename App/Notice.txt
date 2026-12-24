@@ -1,4 +1,4 @@
-AMT Remote
+KVMate
 
 The code that talks to Intel AMT in AMTKit is written in Swift after the JavaScript of
 MeshCommander and MeshCentral, by Ylian Saint-Hilaire:
@@ -11,3 +11,6 @@ MeshCommander and MeshCentral, by Ylian Saint-Hilaire:
 
 It was changed: ported to Swift, reduced to what this app uses, and made stricter about
 malformed input.
+
+Intel and Intel vPro are trademarks of Intel Corporation. This app isn't made or endorsed by
+Intel.

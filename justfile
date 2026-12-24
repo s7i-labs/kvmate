@@ -1,7 +1,7 @@
 # Everyday commands. Run `just` to list them.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-project := "-project AMTRemote.xcodeproj -derivedDataPath build"
+project := "-project KVMate.xcodeproj -derivedDataPath build"
 swift := "AMTKit App AppTests ConnectionTests FakeAMT FakeAMTServer MessageTests"
 
 _default:
@@ -22,14 +22,14 @@ format:
     xcrun swift-format format --in-place --parallel --recursive {{ swift }}
 
 test: generate
-    xcodebuild test {{ project }} -scheme AMTRemote -destination 'platform=macOS' -quiet
+    xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -quiet
 
 build: generate
-    xcodebuild build {{ project }} -scheme AMTRemote -destination 'platform=macOS' -quiet
+    xcodebuild build {{ project }} -scheme KVMate -destination 'platform=macOS' -quiet
 
 # Builds the app and opens it
 run: build
-    open "build/Build/Products/Debug/AMT Remote.app"
+    open "build/Build/Products/Debug/KVMate.app"
 
 # A pretend computer on this Mac: connect to 127.0.0.1. Also --plain (no encryption) and --consent
 fake *options: generate
@@ -39,5 +39,5 @@ fake *options: generate
 # Draws the windows into build/pictures, in light and dark
 pictures: generate
     rm -rf build/pictures build/pictures.xcresult
-    xcodebuild test {{ project }} -scheme AMTRemote -destination 'platform=macOS' -only-testing:Tests/PictureTests -resultBundlePath build/pictures.xcresult -quiet
+    xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/PictureTests -resultBundlePath build/pictures.xcresult -quiet
     xcrun xcresulttool export attachments --path build/pictures.xcresult --output-path build/pictures

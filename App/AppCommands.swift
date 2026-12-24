@@ -137,7 +137,7 @@ private struct HelpItems: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Button("AMT Remote Help", systemImage: "questionmark.circle") {
+    Button("KVMate Help", systemImage: "questionmark.circle") {
       openWindow(id: HelpView.window)
     }
     .keyboardShortcut("?")

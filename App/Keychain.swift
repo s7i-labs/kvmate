@@ -7,12 +7,12 @@ protocol PasswordStore {
   func remove(host: String, username: String) throws
 }
 
-/// The password's only home. The entry is called "AMT Remote" in Keychain Access.
+/// The password's only home. The entry is called "KVMate" in Keychain Access.
 struct Keychain: PasswordStore {
   private func query(host: String, username: String) -> [CFString: Any] {
     [
       kSecClass: kSecClassGenericPassword,
-      kSecAttrService: "dev.s7i.amt-remote",
+      kSecAttrService: "dev.s7i.kvmate",
       kSecAttrAccount: "\(username)@\(host)",
     ]
   }
@@ -31,7 +31,7 @@ struct Keychain: PasswordStore {
   func save(_ password: String, host: String, username: String) throws {
     let query = query(host: host, username: username)
     let value: [CFString: Any] = [
-      kSecValueData: Data(password.utf8), kSecAttrLabel: "AMT Remote",
+      kSecValueData: Data(password.utf8), kSecAttrLabel: "KVMate",
     ]
     var status = SecItemUpdate(query as CFDictionary, value as CFDictionary)
     if status == errSecItemNotFound {

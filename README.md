@@ -1,4 +1,4 @@
-# AMT Remote (working title)
+# KVMate
 
 A Mac app to manage a computer through Intel AMT: see its state, see and control its screen, and turn it
 on, off or restart it, even when its system or network doesn't work.
@@ -28,7 +28,7 @@ What comes next is in [docs/PLAN.md](docs/PLAN.md).
 | `FakeAMT` | Plays the computer, for the tests and for `just fake` |
 | `MessageTests`, `ConnectionTests`, `AppTests` | Messages alone, the client against the fake, and the app's own logic |
 
-`project.yml` makes the Xcode project. The name and the app ID are placeholders until the owner decides.
+`project.yml` makes the Xcode project.
 
 ## Assistants
 
