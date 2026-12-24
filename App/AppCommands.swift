@@ -141,6 +141,7 @@ private struct HelpItems: View {
       openWindow(id: HelpView.window)
     }
     .keyboardShortcut("?")
+    Link("How to Set Up Intel AMT", destination: URL(string: "https://kvmate.s7i.dev/setup")!)
     Link("Privacy Policy", destination: URL(string: "https://kvmate.s7i.dev/privacy")!)
     Button("Acknowledgements") { openWindow(id: AcknowledgementsView.window) }
   }

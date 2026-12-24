@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="306" viewBox="0 0 800 306" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" xml:space="preserve">
+<rect x="0" y="0" width="800" height="306" fill="#000000"/>
+<rect x="0" y="0" width="800" height="56.1" fill="#1016C4"/>
+<rect x="4" y="10.2" width="792" height="35.7" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="288" y="30" textLength="208" fill="#D8D8D8">Intel(R) AMT Configuration</text>
+<rect x="0" y="56.1" width="800" height="161.5" fill="#ADADAD"/>
+<rect x="0" y="217.6" width="800" height="64.6" fill="#1016C4"/>
+<rect x="7.2" y="231.2" width="785.6" height="42.5" fill="#000000"/>
+<rect x="4" y="226.1" width="792" height="49.3" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="16" y="268" textLength="136" fill="#D8D8D8">↑↓=Move Highlight</text>
+<text x="8" y="81" textLength="8" fill="#1016C4">▶</text>
+<rect x="24" y="68" width="160" height="17" fill="#000000"/>
+<text x="24" y="81" textLength="160" fill="#D8D8D8">Redirection features</text>
+<text x="8" y="98" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="98" textLength="96" fill="#1016C4">User Consent</text>
+<text x="24" y="115" textLength="120" fill="#1016C4">Password Policy</text>
+<text x="288" y="115" textLength="72" fill="#1016C4">&lt;Anytime&gt;</text>
+<text x="8" y="132" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="132" textLength="104" fill="#1016C4">Network Setup</text>
+<text x="24" y="149" textLength="160" fill="#1016C4">Network Access State</text>
+<text x="288" y="149" textLength="144" fill="#1016C4">&lt;Network Inactive&gt;</text>
+<text x="8" y="166" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="166" textLength="240" fill="#1016C4">Remote Setup And Configuration</text>
+<text x="8" y="183" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="183" textLength="104" fill="#1016C4">Power Control</text>
+<text x="264" y="251" textLength="160" fill="#D8D8D8">F9=Reset to Defaults</text>
+<text x="528" y="251" textLength="64" fill="#D8D8D8">F10=Save</text>
+<text x="264" y="268" textLength="160" fill="#D8D8D8">&lt;Enter&gt;=Select Entry</text>
+<text x="528" y="268" textLength="64" fill="#D8D8D8">Esc=Exit</text>
+</svg>

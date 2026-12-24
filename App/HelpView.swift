@@ -7,8 +7,20 @@ struct HelpView: View {
     (
       "What you need",
       "A computer with Intel AMT, usually a business model with vPro, connected to a "
-        + "network that this Mac can reach. AMT has to be set up on it first: look for Intel AMT "
-        + "or MEBx in its BIOS setup, and choose a password there."
+        + "network that this Mac can reach. AMT has to be set up on it once."
+    ),
+    (
+      "Set up AMT on the computer",
+      """
+      With a display and keyboard connected to it. Names and keys differ between makers.
+      1. In its BIOS setup, check that Intel AMT is on.
+      2. Restart and open AMT's own menu, called MEBx. The key is often Ctrl-P, or F6 on some HP models.
+      3. Sign in. On a new computer the password is admin, and you choose your own next.
+      4. In Intel AMT Configuration, turn on KVM under Redirection features.
+      5. Under User Consent, choose None if nobody will be there to read you a code.
+      6. Under Power Control, choose the line with S4-5, so AMT answers while the computer is off.
+      7. Set Network Access State to Network Active, and press F10 to save.
+      """
     ),
     (
       "Connect",

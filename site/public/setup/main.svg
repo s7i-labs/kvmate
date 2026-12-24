@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="255" viewBox="0 0 800 255" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" xml:space="preserve">
+<rect x="0" y="0" width="800" height="255" fill="#000000"/>
+<rect x="0" y="0" width="800" height="56.1" fill="#1016C4"/>
+<rect x="4" y="10.2" width="792" height="35.7" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="376" y="30" textLength="32" fill="#D8D8D8">MEBx</text>
+<rect x="0" y="56.1" width="800" height="110.5" fill="#ADADAD"/>
+<rect x="0" y="166.6" width="800" height="64.6" fill="#1016C4"/>
+<rect x="7.2" y="180.2" width="785.6" height="42.5" fill="#000000"/>
+<rect x="4" y="175.1" width="792" height="49.3" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="16" y="217" textLength="136" fill="#D8D8D8">↑↓=Move Highlight</text>
+<text x="24" y="81" textLength="96" fill="#1016C4">Intel(R) AMT</text>
+<rect x="288" y="68" width="72" height="17" fill="#000000"/>
+<text x="288" y="81" textLength="72" fill="#D8D8D8">&lt;Enabled&gt;</text>
+<text x="8" y="98" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="98" textLength="208" fill="#1016C4">Intel(R) AMT Configuration</text>
+<text x="8" y="115" textLength="8" fill="#1016C4">▶</text>
+<text x="24" y="115" textLength="256" fill="#1016C4">Intel(R) OEM Debug Configuration</text>
+<text x="24" y="132" textLength="144" fill="#1016C4">Change ME Password</text>
+<text x="264" y="200" textLength="160" fill="#D8D8D8">F9=Reset to Defaults</text>
+<text x="528" y="200" textLength="64" fill="#D8D8D8">F10=Save</text>
+<text x="264" y="217" textLength="160" fill="#D8D8D8">&lt;Enter&gt;=Select Entry</text>
+<text x="528" y="217" textLength="64" fill="#D8D8D8">Esc=Exit</text>
+</svg>

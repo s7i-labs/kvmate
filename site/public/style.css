@@ -47,7 +47,7 @@ footer {
 }
 
 footer p { margin: 0; }
-footer a + a { margin-left: 1.25rem; }
+footer a + a, nav a + a { margin-left: 1.25rem; }
 
 main { flex: 1; padding-block: clamp(2rem, 8vh, 4rem); overflow-wrap: break-word; }
 
@@ -61,6 +61,14 @@ a { color: var(--accent); }
 ul { padding-left: 1.25rem; }
 li + li { margin-top: 0.75rem; }
 .updated { margin: 0.5rem 0 2.5rem; font-size: 0.875rem; }
+
+/* The setup guide */
+.guide { padding-left: 1.5rem; }
+.guide li + li { margin-top: 2.5rem; }
+.guide li::marker { color: var(--ink); font-size: 1.25rem; font-weight: 600; }
+.guide h2 { margin: 0 0 0.5rem; }
+.guide p { margin: 0 0 0.85rem; }
+.menu { display: block; width: 100%; height: auto; margin-bottom: 0.85rem; border: 1px solid var(--hairline); border-radius: 8px; }
 
 /* Home page: wider than the policy. One column on phones, text beside the pictures from 56rem. */
 body.wide { max-width: 72rem; padding-inline: clamp(16px, 4vw, 3rem); }

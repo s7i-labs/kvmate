@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="How to set up Intel AMT on a computer, step by step, with pictures of each screen.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="canonical" href="https://kvmate.s7i.dev/setup">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="KVMate">
+    <meta property="og:title" content="Set up Intel AMT for KVMate">
+    <meta property="og:description" content="How to set up Intel AMT on a computer, step by step, with pictures of each screen.">
+    <meta property="og:url" content="https://kvmate.s7i.dev/setup">
+    <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="KVMate: Remote screen for Intel AMT">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="/style.css">
+    <title>Set up Intel AMT for KVMate</title>
+  </head>
+  <body>
+    <!-- The menu screens are drawn by site/draw-setup from pictures of the owner's computer. -->
+    <header>
+      <a class="mark" href="/"><img src="/icon.svg" width="28" height="28" alt="">KVMate</a>
+      <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a></nav>
+    </header>
+    <main>
+      <h1>Set up Intel AMT</h1>
+      <p>You do this once, at the computer you want to reach. You need a display and a keyboard connected to it, and a network cable. A keyboard with a cable is safest, because some wireless ones aren't ready early enough.</p>
+      <p>The pictures are from an HP desktop with AMT 16.1. Other makers and versions use other keys and may name things differently.</p>
+
+      <ol class="guide">
+        <li>
+          <h2>Check that AMT is on</h2>
+          <p>Open the computer's BIOS setup. On this HP, press F10 as it starts, then go to Advanced, Remote Management Options. Intel Active Management Technology (AMT) should be ticked.</p>
+          <img class="menu" src="/setup/hp-options.jpeg" width="764" height="304" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked and Unconfigure AMT on next boot set to Do Not Apply">
+          <p>If AMT was set up before and nobody knows its password, set Unconfigure AMT on next boot to Apply. This erases AMT's old settings and password, not the files on the computer.</p>
+        </li>
+        <li>
+          <h2>Open AMT's own menu</h2>
+          <p>Restart, and tap the key for the menu, called MEBx, about twice a second. On this HP it's F6. On many other computers it's Ctrl-P, or an entry in the startup menu.</p>
+          <img class="menu" src="/setup/login.svg" width="800" height="204" loading="lazy" alt="The MEBx sign-in page, with Intel(R) ME Password highlighted">
+        </li>
+        <li>
+          <h2>Choose a password</h2>
+          <p>Press Enter on Intel(R) ME Password. If AMT is new or was just erased, the password is <strong>admin</strong>, and you're asked for a new one, twice. Use at least 8 characters, with a capital and a small letter, a number and a symbol such as ! or @. The menu reads the keyboard as a US one.</p>
+          <p>Keep this password somewhere safe. KVMate asks for it, with the user name admin.</p>
+        </li>
+        <li>
+          <h2>Open the AMT settings</h2>
+          <p>Intel(R) AMT should say Enabled. Then open Intel(R) AMT Configuration.</p>
+          <img class="menu" src="/setup/main.svg" width="800" height="255" loading="lazy" alt="The MEBx menu, with Intel(R) AMT set to Enabled, and Intel(R) AMT Configuration below it">
+        </li>
+        <li>
+          <h2>Allow the remote screen</h2>
+          <p>Open Redirection features and turn on KVM, which is the remote screen.</p>
+          <img class="menu" src="/setup/amt.svg" width="800" height="306" loading="lazy" alt="The Intel(R) AMT Configuration page, with Redirection features highlighted and Network Access State set to Network Inactive">
+          <p>Then open User Consent. It decides whether someone at the computer has to read you a code before you can see its screen. For a computer with nobody in front of it, set User Opt-in to None. The password alone then protects the screen.</p>
+        </li>
+        <li>
+          <h2>Reach it when it's off</h2>
+          <p>Open Power Control and choose the line that includes S4-5. AMT then answers while the computer is off, so you can turn it on from your Mac.</p>
+          <img class="menu" src="/setup/power.svg" width="800" height="391" loading="lazy" alt="The Power Control page, with Desktop: ON in S0, ME Wake in S3, S4-5 chosen">
+        </li>
+        <li>
+          <h2>Turn on the network, and save</h2>
+          <p>Go back and set Network Access State to Network Active. Press F10 to save, then Esc until you leave the menu.</p>
+          <img class="menu" src="/setup/network.svg" width="800" height="306" loading="lazy" alt="The Intel(R) AMT Configuration page, with Network Access State set to Network Active">
+        </li>
+        <li>
+          <h2>Connect from your Mac</h2>
+          <p>In KVMate, add the computer with its network address and the password you chose. If its status says the remote screen is off, KVMate can turn it on for you.</p>
+          <p>A computer that was just set up may not use encryption yet. KVMate tells you and asks before it connects that way. Use it only on a network you trust, and never open AMT's ports to the internet.</p>
+        </li>
+      </ol>
+      <p>Stuck? The app's Help menu covers a black screen and connection problems, or email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>.</p>
+    </main>
+    <footer>
+      <p>© 2026 S7I Labs LLC. Intel and Intel vPro are trademarks of Intel Corporation. KVMate isn't made or endorsed by Intel.</p>
+      <p><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="mailto:admin@s7i.dev">admin@s7i.dev</a></p>
+    </footer>
+  </body>
+</html>

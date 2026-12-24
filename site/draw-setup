@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Redraws the AMT menu screens for the setup guide, from pictures of a real HP computer with AMT 16.1.
+
+Same words and colours as on the real screen, with most of the empty rows in the middle left out. As drawings they stay
+sharp at any size. Run it after a change: site/draw-setup
+"""
+from html import escape
+from pathlib import Path
+
+OUT = Path(__file__).parent / "public/setup"
+W, H = 8, 17  # one letter
+BLUE, INK, GRAY, WHITE, BLACK, TEAL, YELLOW = "#1016C4", "#1016C4", "#ADADAD", "#D8D8D8", "#000000", "#22A8A8", "#F4F43A"
+ARROW = "\u25b6"
+
+
+class Screen:
+    def __init__(self, title, rows):
+        self.parts, self.rows, end = [], rows, rows - 31
+        self.box(0, 0, 100, rows, BLACK)
+        self.box(0, 0, 100, 3.3, BLUE)
+        self.line(0.5, 0.6, 99, 2.1)
+        self.text((100 - len(title)) // 2 - 1, 1, title, WHITE)
+        self.box(0, 3.3, 100, 22.5 + end, GRAY)
+        self.box(0, 25.8 + end, 100, 3.8, BLUE)
+        self.box(0.9, 26.6 + end, 98.2, 2.5, BLACK)
+        self.line(0.5, 26.3 + end, 99, 2.9)
+        self.text(2, rows - 3, "\u2191\u2193=Move Highlight", WHITE)
+
+    def box(self, x, y, w, h, color):
+        self.parts.append(f'<rect x="{x * W:g}" y="{y * H:g}" width="{w * W:g}" height="{h * H:g}" fill="{color}"/>')
+
+    def line(self, x, y, w, h):
+        self.parts.append(f'<rect x="{x * W:g}" y="{y * H:g}" width="{w * W:g}" height="{h * H:g}" fill="none" stroke="{WHITE}" stroke-width="2"/>')
+
+    def text(self, x, y, words, color=INK, back=None):
+        if back: self.box(x, y, len(words), 1, back)
+        self.parts.append(f'<text x="{x * W}" y="{y * H + 13:g}" textLength="{len(words) * W}" fill="{color}">{escape(words)}</text>')
+
+    def chosen(self, x, y, words): self.text(x, y, words, WHITE, BLACK)
+
+    def keys(self, enter="Select Entry", leave="Exit", more=True):
+        if more:
+            self.text(33, self.rows - 4, "F9=Reset to Defaults", WHITE)
+            self.text(66, self.rows - 4, "F10=Save", WHITE)
+        self.text(33, self.rows - 3, f"<Enter>={enter}", WHITE)
+        self.text(66, self.rows - 3, f"Esc={leave}", WHITE)
+
+    def changed(self): self.text(66, self.rows - 1, "Configuration changed", YELLOW)
+
+    def save(self, name):
+        (OUT / f"{name}.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{100 * W}" height="{self.rows * H}" viewBox="0 0 {100 * W} {self.rows * H}" '
+            'font-family="Menlo, Consolas, \'DejaVu Sans Mono\', monospace" font-size="13" font-weight="700" xml:space="preserve">\n'
+            + "\n".join(self.parts) + "\n</svg>\n")
+
+
+def menu(screen, network, chosen):
+    rows = [(1, "Redirection features", ""), (1, "User Consent", ""), (0, "Password Policy", "<Anytime>"), (1, "Network Setup", ""),
+            (0, "Network Access State", network), (1, "Remote Setup And Configuration", ""), (1, "Power Control", "")]
+    for y, (opens, name, value) in enumerate(rows, 4):
+        if opens: screen.text(1, y, ARROW)
+        (screen.chosen if chosen == name else screen.text)(3, y, name)
+        if value: (screen.chosen if chosen == value else screen.text)(36, y, value)
+
+
+login = Screen("MEBx", 12)
+login.chosen(3, 4, "Intel(R) ME Password")
+login.text(70, 4, "MEBx Login")
+login.keys()
+login.save("login")
+
+main = Screen("MEBx", 15)
+main.text(3, 4, "Intel(R) AMT")
+main.chosen(36, 4, "<Enabled>")
+for y, name in ((5, "Intel(R) AMT Configuration"), (6, "Intel(R) OEM Debug Configuration")):
+    main.text(1, y, ARROW)
+    main.text(3, y, name)
+main.text(3, 7, "Change ME Password")
+main.keys()
+main.save("main")
+
+amt = Screen("Intel(R) AMT Configuration", 18)
+menu(amt, "<Network Inactive>", "Redirection features")
+amt.keys()
+amt.save("amt")
+
+power = Screen("Power Control", 23)
+power.text(5, 5, "These configurations are effective only after ME provisioning", BLACK)
+power.text(3, 6, "has started", BLACK)
+power.text(3, 9, "ME ON in Host Sleep States")
+power.chosen(36, 9, "<Desktop: ON in S0, ME Wake in")
+power.chosen(36, 10, "S3, S4-5>")
+power.text(3, 11, "Idle Timeout")
+power.text(36, 11, "[65535]")
+power.box(27, 12, 45, 4, BLUE)
+power.line(27.6, 12.5, 43.8, 3)
+power.text(29, 13, "Desktop: ON in S0", WHITE)
+power.text(29, 14, "Desktop: ON in S0, ME Wake in S3, S4-5", "#FFFFFF", TEAL)
+power.keys("Complete Entry", "Exit Entry", more=False)
+power.changed()
+power.save("power")
+
+network = Screen("Intel(R) AMT Configuration", 18)
+menu(network, "<Network Active>", "<Network Active>")
+for y, words in enumerate(("Changes network state of ME.", "When disabling, it will also", "clear some other settings."), 4): network.text(70, y, words)
+network.keys()
+network.changed()
+network.save("network")

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="391" viewBox="0 0 800 391" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" xml:space="preserve">
+<rect x="0" y="0" width="800" height="391" fill="#000000"/>
+<rect x="0" y="0" width="800" height="56.1" fill="#1016C4"/>
+<rect x="4" y="10.2" width="792" height="35.7" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="336" y="30" textLength="104" fill="#D8D8D8">Power Control</text>
+<rect x="0" y="56.1" width="800" height="246.5" fill="#ADADAD"/>
+<rect x="0" y="302.6" width="800" height="64.6" fill="#1016C4"/>
+<rect x="7.2" y="316.2" width="785.6" height="42.5" fill="#000000"/>
+<rect x="4" y="311.1" width="792" height="49.3" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="16" y="353" textLength="136" fill="#D8D8D8">↑↓=Move Highlight</text>
+<text x="40" y="98" textLength="488" fill="#000000">These configurations are effective only after ME provisioning</text>
+<text x="24" y="115" textLength="88" fill="#000000">has started</text>
+<text x="24" y="166" textLength="208" fill="#1016C4">ME ON in Host Sleep States</text>
+<rect x="288" y="153" width="240" height="17" fill="#000000"/>
+<text x="288" y="166" textLength="240" fill="#D8D8D8">&lt;Desktop: ON in S0, ME Wake in</text>
+<rect x="288" y="170" width="72" height="17" fill="#000000"/>
+<text x="288" y="183" textLength="72" fill="#D8D8D8">S3, S4-5&gt;</text>
+<text x="24" y="200" textLength="96" fill="#1016C4">Idle Timeout</text>
+<text x="288" y="200" textLength="56" fill="#1016C4">[65535]</text>
+<rect x="216" y="204" width="360" height="68" fill="#1016C4"/>
+<rect x="220.8" y="212.5" width="350.4" height="51" fill="none" stroke="#D8D8D8" stroke-width="2"/>
+<text x="232" y="234" textLength="136" fill="#D8D8D8">Desktop: ON in S0</text>
+<rect x="232" y="238" width="304" height="17" fill="#22A8A8"/>
+<text x="232" y="251" textLength="304" fill="#FFFFFF">Desktop: ON in S0, ME Wake in S3, S4-5</text>
+<text x="264" y="353" textLength="176" fill="#D8D8D8">&lt;Enter&gt;=Complete Entry</text>
+<text x="528" y="353" textLength="112" fill="#D8D8D8">Esc=Exit Entry</text>
+<text x="528" y="387" textLength="168" fill="#F4F43A">Configuration changed</text>
+</svg>
