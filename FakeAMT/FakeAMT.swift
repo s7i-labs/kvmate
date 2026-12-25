@@ -97,10 +97,10 @@ public final class FakeAMT: @unchecked Sendable {
     }
   }
 
-  /// What happens to a remote screen when the computer restarts
-  public func disconnectScreens(for seconds: Double = 0) {
+  /// What happens to a remote screen when the computer restarts. Abruptly is without a goodbye.
+  public func disconnectScreens(for seconds: Double = 0, abruptly: Bool = false) {
     withState { $0.screenOpensAt = Date() + seconds }
-    queue.async { self.dropScreens() }
+    queue.async { self.dropScreens(abruptly: abruptly) }
   }
 
   /// The machine turned on or off
@@ -141,8 +141,8 @@ public final class FakeAMT: @unchecked Sendable {
     return power == "2" ? .on(start) : .restart(start)
   }
 
-  private func dropScreens() {
-    for screen in screens { screen.close() }
+  private func dropScreens(abruptly: Bool = false) {
+    for screen in screens { abruptly ? screen.reset() : screen.close() }
     screens = []
   }
 
