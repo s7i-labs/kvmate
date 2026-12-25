@@ -18,6 +18,7 @@ final class DemoComputer: Management, @unchecked Sendable {
     dns: "192.0.2.1")
   private var air = WiFi(use: .off, networks: [])
   private var consent = ConsentPolicy.never
+  private var screenTimeout = 3
   private var features: Set<RemoteFeature> = [.screen, .console, .port]
 
   var current: Showing { lock.withLock { power == .on ? showing : .nothing } }
@@ -48,6 +49,7 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.canBootToTextSetup = true
     status.displays = [0]
     status.shownDisplay = 0
+    status.screenTimeout = lock.withLock { screenTimeout }
     return status
   }
 
@@ -140,6 +142,7 @@ final class DemoComputer: Management, @unchecked Sendable {
     lock.withLock { air.networks.removeAll { $0.id == network.id } }
   }
   func setConsent(_ policy: ConsentPolicy) async throws { lock.withLock { consent = policy } }
+  func setScreenTimeout(minutes: Int) async throws { lock.withLock { screenTimeout = minutes } }
   func setFeature(_ feature: RemoteFeature, isOn: Bool) async throws {
     lock.withLock {
       if isOn { features.insert(feature) } else { features.remove(feature) }

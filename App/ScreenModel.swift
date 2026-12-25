@@ -41,6 +41,11 @@ final class ScreenModel {
   private var connection: (any RemoteScreen)?
   private var hasSeveralDisplays = false
   private var needsConsent = false
+  /// After how long without use AMT closes the screen, in minutes. 0 is never.
+  @ObservationIgnored var minutesUnused: () -> Int? = { nil }
+  /// The last key or movement, or when the connection opened
+  private var lastUse = ContinuousClock.now
+  @ObservationIgnored var minute = Duration.seconds(60)
   private var attempt = 0
   /// Connections in a row that ended before a picture came
   private var pictureless = 0
@@ -126,6 +131,7 @@ final class ScreenModel {
     case .connected:
       pictureless += 1
       phase = .live
+      lastUse = .now
       showsDisplayHint = hasSeveralDisplays
     case .frame(let frame):
       (attempt, pictureless) = (0, 0)
@@ -136,11 +142,16 @@ final class ScreenModel {
     case .damaged(let what):
       damage = what
     case .closed(let error):
+      let wasLive = phase == .live
       connection = nil
       showsDisplayHint = false
       noticeBlack(false)
       guard error.isWorthRetrying else {
         phase = .failed(error.localizedDescription)
+        return
+      }
+      if wasLive, case .connectionLost = error, let minutes = minutesUnusedNow {
+        phase = .closedUnused(minutes: minutes)
         return
       }
       guard pictureless < Self.mostPictureless else {
@@ -160,27 +171,40 @@ final class ScreenModel {
     }
   }
 
+  /// AMT closes an unused screen without saying why, but it does so on time. Opening it again
+  /// each time would work around a limit that someone may have set on purpose.
+  private var minutesUnusedNow: Int? {
+    guard let minutes = minutesUnused(), minutes > 0 else { return nil }
+    let unused = (.now - lastUse) / minute
+    let limit = Double(minutes)
+    return (limit - 0.25...limit + 1).contains(unused) ? minutes : nil
+  }
+
   // MARK: Input
 
   func press(_ keys: UInt32...) {
     guard acceptsInput else { return }
     if keys == [Key.enter] { showsDisplayHint = false }
+    lastUse = .now
     connection?.press(keys)
   }
 
   func send(key: UInt32, down: Bool) {
     guard phase == .live else { return }
     if key == Key.enter { showsDisplayHint = false }
+    lastUse = .now
     connection?.send(key: key, down: down)
   }
 
   func type(_ text: String) {
     guard acceptsInput else { return }
+    lastUse = .now
     connection?.type(text.compactMap(Key.typing))
   }
 
   func movePointer(x: Int, y: Int, buttons: UInt8) {
     guard phase == .live else { return }
+    lastUse = .now
     connection?.movePointer(x: x, y: y, buttons: buttons)
   }
 }

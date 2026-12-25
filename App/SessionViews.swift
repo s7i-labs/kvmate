@@ -8,6 +8,8 @@ enum SessionPhase: Equatable {
   case live
   case reconnecting(reason: String, attempt: Int)
   case failed(String)
+  /// AMT closed the remote screen, since nobody had used it for its time limit
+  case closedUnused(minutes: Int)
 
   /// Trying by itself would put codes on the computer's display while nobody expects them
   static let newCode =
@@ -72,6 +74,22 @@ struct SessionOverlay: View {
         isBusy: true)
     case .failed(let reason):
       message("The \(name) isn't available", reason) { Button("Try Again", action: open) }
+    case .closedUnused(let minutes):
+      message(
+        "The \(name) closed",
+        "AMT closes it after \(minutes) \(minutes == 1 ? "minute" : "minutes") without use."
+      ) {
+        HStack {
+          Button("Reconnect", action: open)
+          if let library {
+            Button("Change the Limit") {
+              model.tab = .amt
+              library.selection = model.id
+              openWindow(id: MainView.window)
+            }
+          }
+        }
+      }
     }
   }
 

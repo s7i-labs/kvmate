@@ -34,6 +34,8 @@ public protocol Management: AnyObject, Sendable {
   func removeNetwork(_ network: WiFi.Network) async throws
   func setConsent(_ policy: ConsentPolicy) async throws
   func setFeature(_ feature: RemoteFeature, isOn: Bool) async throws
+  /// After how many minutes without use AMT closes the remote screen. 0 is never.
+  func setScreenTimeout(minutes: Int) async throws
 }
 
 /// The network port that AMT uses. A property is nil when AMT didn't say.

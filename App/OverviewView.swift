@@ -128,6 +128,7 @@ struct AMTView: View {
         LabeledContent("Storage redirection", value: status.storageRedirection.onOff)
         LabeledContent("Redirection port", value: status.redirectionPort.onOff)
       }
+      if let minutes = status.screenTimeout { ScreenTimeoutSection(model: model, minutes: minutes) }
       Section {
         ForEach(ComputerModel.Danger.allCases) { danger in
           LabeledContent(danger.title) {
@@ -147,6 +148,39 @@ struct AMTView: View {
     }
     .formStyle(.grouped)
     .turnOnAlert(model, $turningOn)
+  }
+}
+
+private struct ScreenTimeoutSection: View {
+  let model: ComputerModel
+  let minutes: Int
+
+  /// With the one it's set to, which can be any
+  private var choices: [Int] { Set([3, 10, 30, minutes]).subtracting([0]).sorted() }
+
+  var body: some View {
+    Section {
+      Picker(
+        "Close an unused remote screen",
+        selection: Binding(
+          get: { minutes }, set: { new in Task { await model.setScreenTimeout(minutes: new) } })
+      ) {
+        ForEach(choices, id: \.self) {
+          Text("After \($0) \($0 == 1 ? "minute" : "minutes")").tag($0)
+        }
+        Divider()
+        Text("Never").tag(0)
+      }
+      .disabled(model.isWorking)
+    } footer: {
+      Text(
+        "AMT shows the remote screen in one place at a time, so one left open keeps others out. "
+          + "This applies to everyone who uses it."
+      )
+      .font(.callout)
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 }
 

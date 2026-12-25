@@ -78,6 +78,11 @@ struct HelpView: View {
         + "that. Wake appears while the computer is asleep."
     ),
     (
+      "When the remote screen closes by itself",
+      "AMT closes a remote screen that nobody uses, often after 3 minutes. Just watching doesn't "
+        + "count as use. You can choose a longer time on the AMT page."
+    ),
+    (
       "Text console",
       """
       This shows text that the computer sends to its serial port, which AMT carries over the network (Serial over LAN). It's a way in when SSH isn't working, such as after a wrong network setting, and it can show Linux starting up. It stays empty until the system uses that port. On Linux, run these on the computer itself:

@@ -36,6 +36,8 @@ public final class FakeAMT: @unchecked Sendable {
     public var screenSize = (width: 1280, height: 720)
     /// Closes the screen, as AMT does, when a picture takes more bytes
     public var pictureLimit = Int.max
+    /// Seconds in a minute of `SessionTimeout`, after which an unused screen closes
+    public var minute = 60.0
     /// The bytes for each pixel of every whole picture that was sent
     public var pictures: [Int] = []
     public var version = "16.1.25.1932"

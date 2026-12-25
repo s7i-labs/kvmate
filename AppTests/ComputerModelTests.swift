@@ -309,6 +309,29 @@ final class ComputerModelTests: XCTestCase {
     try await wait("the picture again") { model.screen.phase == .live }
   }
 
+  func testAnUnusedScreenStaysClosed() async throws {
+    amt.withState { $0.minute = 1 }
+    let model = try await connected()
+    model.screen.minute = .seconds(1)
+    model.openScreen()
+    try await wait("the picture") { model.screen.image != nil }
+    try await Task.sleep(for: .seconds(1.5))
+    model.screen.press(Key.enter)
+    try await Task.sleep(for: .seconds(2))
+    XCTAssertEqual(model.screen.phase, .live, "A key counts as use")
+    try await wait("AMT to close it") { model.screen.phase == .closedUnused(minutes: 3) }
+    XCTAssertNotNil(model.screen.image, "The last picture stays")
+    try await Task.sleep(for: .seconds(1.5))
+    XCTAssertEqual(model.screen.phase, .closedUnused(minutes: 3))
+
+    await model.setScreenTimeout(minutes: 0)
+    XCTAssertEqual(model.status.screenTimeout, 0)
+    model.openScreen()
+    try await wait("the picture") { model.screen.phase == .live }
+    try await Task.sleep(for: .seconds(3.6))
+    XCTAssertEqual(model.screen.phase, .live, "Never")
+  }
+
   func testViewOnlySendsNothing() async throws {
     let model = try await connected()
     model.openScreen()
