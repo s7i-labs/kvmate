@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Many used business PCs have a KVM built in, called Intel AMT. How to check for it before you buy, what it can and can't do, and how to use it safely.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="canonical" href="https://kvmate.s7i.dev/built-in-kvm">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1F1F22" media="(prefers-color-scheme: dark)">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="KVMate">
+    <meta property="og:title" content="The KVM that may already be in your used office PC">
+    <meta property="og:description" content="Many used business PCs have a KVM built in, called Intel AMT. How to check for it before you buy, what it can and can't do, and how to use it safely.">
+    <meta property="og:url" content="https://kvmate.s7i.dev/built-in-kvm">
+    <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="KVMate: a Mac remote for computers with Intel AMT">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="/style.css">
+    <title>The KVM that may already be in your used office PC</title>
+  </head>
+  <body>
+    <!-- Useful to people who never install KVMate. Sources are linked where a claim isn't from our own computer. -->
+    <header>
+      <a class="mark" href="/">KVMate</a>
+      <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a></nav>
+    </header>
+    <main>
+      <h1>The KVM that may already be in your used office PC</h1>
+      <p>Small used business PCs make good home servers. Then one stops answering, and you carry a display and a keyboard over to see why.</p>
+      <p>A KVM box solves that: it plugs into the computer and gives you its screen and keyboard over the network. But some of these PCs can already do it. The feature is called Intel AMT, short for Active Management Technology, and it's made for IT departments looking after many computers.</p>
+
+      <h2>What it does</h2>
+      <p>AMT is part of the computer's hardware and answers on the network by itself, so it doesn't need Windows or Linux to be running. From another computer you can:</p>
+      <ul>
+        <li>turn the PC on, off, or restart it</li>
+        <li>see its screen and type, including in BIOS setup and while it starts</li>
+        <li>type a disk password before the system loads</li>
+        <li>use a text console, if the system sends one to AMT's serial port</li>
+      </ul>
+      <p>If you know IPMI or iLO from servers, it's the same idea.</p>
+
+      <h2>Check whether yours has it</h2>
+      <p>Look in BIOS setup for Intel AMT or Active Management Technology. On an HP desktop, it's under Advanced, Remote Management Options:</p>
+      <img class="menu" src="/setup/hp-options.svg" width="448" height="314" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked">
+      <p>Some HP EliteDesk, Dell OptiPlex and Lenovo ThinkCentre models have it, but two PCs with the same model name can differ.</p>
+
+      <h2>Before you buy one</h2>
+      <ul>
+        <li><strong>Ask the seller for a picture of that BIOS page.</strong> A vPro sticker is a good sign, but not proof.</li>
+        <li><strong>On newer models, look for vPro Enterprise.</strong> Intel says <a href="https://cdrdv2-public.intel.com/853899/vpro-manageability-checklistUpdatedversion.pdf">vPro Essentials doesn't include the full remote screen</a>.</li>
+        <li><strong>Check that the maker still offers BIOS updates for it.</strong> That's how security fixes for AMT arrive.</li>
+      </ul>
+
+      <h2>What to know first</h2>
+      <ul>
+        <li><strong>The screen may be black with no display connected.</strong> Many PCs draw nothing without one. A small plug that acts as a display fixes it.</li>
+        <li><strong>A separate graphics card doesn't show.</strong> The remote screen only sees Intel's built-in graphics.</li>
+        <li><strong>An unused screen closes by itself.</strong> On our HP, AMT did it after 3 minutes. The time can be changed.</li>
+        <li><strong>It needs power and a network cable.</strong> If the PC is unplugged, AMT is off too.</li>
+      </ul>
+      <p>A KVM box is still the better choice for a PC without AMT, for one with a separate graphics card, or if you want something you can move between computers.</p>
+
+      <h2>Use it safely</h2>
+      <p>AMT can control the whole computer, whatever system it runs, so it deserves some care. In 2017 Intel fixed <a href="https://www.intel.com/content/www/us/en/security-center/advisory/intel-sa-00075.html">a serious hole</a> in AMT 6 to 11.6 that let attackers take control of it over the network. A used PC may never have had that update.</p>
+      <ul>
+        <li>Install the newest BIOS from the computer's maker before you turn AMT on.</li>
+        <li>If AMT was set up by an earlier owner, erase its settings first.</li>
+        <li>Give it a strong password that you don't use anywhere else.</li>
+        <li>Keep it on a network you trust. Never make it reachable from the internet, for example with port forwarding on your router.</li>
+        <li>If you won't use AMT, turn it off in BIOS setup.</li>
+      </ul>
+
+      <h2>Set it up</h2>
+      <p>You do this once, with a display and keyboard connected. You choose a password in AMT's own menu, allow the remote screen, and turn on its network access. <a href="/setup">Follow the steps, with pictures</a></p>
+
+      <h2>Choose an app to connect with</h2>
+      <ul>
+        <li><strong><a href="https://github.com/Ylianst/MeshCentral">MeshCentral</a></strong> runs on a server of your own and suits many computers.</li>
+        <li><strong><a href="https://github.com/benmcollins/QuMesh">QuMesh</a></strong> is an app for Windows, Linux and Mac.</li>
+        <li><strong><a href="/">KVMate</a></strong> is ours. It's a free, open source Mac app, and it began as a port of MeshCommander, from the maker of MeshCentral.</li>
+      </ul>
+    </main>
+    <footer>
+      <p>© 2026 S7I Labs LLC. Intel and Intel vPro are trademarks of Intel Corporation, and HP is a trademark of HP Inc. KVMate isn't made or endorsed by either.</p>
+      <p><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="mailto:admin@s7i.dev">admin@s7i.dev</a></p>
+    </footer>
+  </body>
+</html>
