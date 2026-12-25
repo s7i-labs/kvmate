@@ -41,3 +41,10 @@ jobs:
           persist-credentials: false
       - run: brew install --quiet just xcodegen
       - run: just check
+      - name: Say why tests failed
+        if: failure()
+        run: |
+          for result in build/Logs/Test/*.xcresult; do
+            xcrun xcresulttool get test-results summary --path "$result" \
+              | jq -r '.testFailures[]? | "\(.testName): \(.failureText)"'
+          done
