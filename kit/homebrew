@@ -103,6 +103,8 @@ last = max(n for n, line in enumerate(lines) if line.startswith("| `"))
 lines.insert(last + 1, "| `kvmate` | KVMate, a Mac remote for computers with Intel AMT | Installs `KVMate.app`. Needs macOS 15 (Sequoia) or later. Signed and notarized by S7I Labs. |")
 path.write_text("\n".join(lines))
 EOF
+  # This repository's address, so that a private one from the Mac's own settings doesn't get published
+  git -C "$copy" config user.email "$(git config user.email)"
   git -C "$copy" add -A
   git -C "$copy" -c commit.gpgsign=false commit --quiet -m "kvmate $version"
   git -C "$copy" -c credential.helper= -c credential.helper='!gh auth git-credential' push --quiet
