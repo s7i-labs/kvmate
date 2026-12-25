@@ -12,6 +12,7 @@ final class RedirectionLink: @unchecked Sendable {
   private let trust: TrustCheck
   private var handshake: RedirectionHandshake?
   private(set) var isClosed = false
+  private var wasReached = false
   private var timer: DispatchSourceTimer?
 
   /// Gets what arrives once the service is open. The first call says that it is, and may be empty.
@@ -49,11 +50,15 @@ final class RedirectionLink: @unchecked Sendable {
       guard let self else { return }
       switch state {
       case .ready:
+        wasReached = true
         send(service.start)
         receive()
       case .waiting(let error), .failed(let error):
         if let fingerprint = trust.rejected {
           close(.untrusted(fingerprint))
+        } else if wasReached {
+          // Usually `receive` hears of it first
+          close(.connectionLost(error.localizedDescription))
         } else {
           close(.unreachable(error.localizedDescription))
         }

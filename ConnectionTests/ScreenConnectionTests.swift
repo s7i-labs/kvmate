@@ -127,13 +127,15 @@ final class ScreenConnectionTests: XCTestCase {
     connection.stop()
   }
 
-  /// However it ends, an open session was lost. "Unreachable" is for one that never opened.
+  /// However it ends, an open session was lost. "Unreachable" is for one that never opened. macOS
+  /// says it in different ways, more so while something is being sent, so this tries many times.
   func testRestartClosesTheSession() async {
     for abruptly in [false, true] {
-      for _ in 0..<25 {
+      for _ in 0..<100 {
         var (connection, events) = connect()
         _ = await events.next()
         amt.disconnectScreens(abruptly: abruptly)
+        for _ in 0..<40 { connection.press([Key.control, Key.alt, Key.delete]) }
         let error = await closing(&events)
         guard case .connectionLost = error else {
           return XCTFail("\(String(describing: error)), abruptly: \(abruptly)")
