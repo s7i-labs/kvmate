@@ -54,6 +54,11 @@ targets:
       - path: App/AppIcon.icon
         type: file
         buildPhase: resources
+      # Shown in Help, Acknowledgements
+      - path: LICENSE
+        buildPhase: resources
+      - path: NOTICE
+        buildPhase: resources
     dependencies:
       - target: AMTKit
       - sdk: libz.tbd

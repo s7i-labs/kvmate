@@ -1,7 +1,7 @@
 # The website: kvmate.s7i.dev
 
 A home page (`/`, also the App Store support page), how to set up AMT (`/setup`) and the privacy policy (`/privacy`). No scripts and no trackers: the
-header in `public/_headers` blocks both. It's online. To publish a change, once the owner says yes: `npm ci`,
+header in `public/_headers` blocks both. It's online. To publish a change (S7I Labs only): `npm ci`,
 then `npx wrangler deploy`, in this folder.
 
 `pages/` has the pages, `features/` the parts of the home page and `../policy/` the points of the policy. When the app
@@ -11,9 +11,9 @@ changes what it saves or sends, change `../policy/` in the same commit, and the 
     kit/site check            # links, contrast, tags, the policy's date
     kit/site images           # draw og.png and the touch icon again
 
-`public/screens/` has pictures of the app with the owner's real server and three example names in the list, in light and dark: `just store-pictures`.
+`public/screens/` has pictures of the app with a real server and three example names in the list, in light and dark: `just store-pictures`.
 
-`public/setup/` has the AMT menu for the setup guide, drawn by `site/draw-setup` with the same words as on the owner's HP
+`public/setup/` has the AMT menu for the setup guide, drawn by `site/draw-setup` with the same words as on a real HP
 computer. `hp-options.svg` is drawn by `site/draw-hp`, measured from `metadata/real/hp-options.jpeg`. App/HelpView.swift has the same steps, so change both.
 
 `public/jobs/` has the four drawings under "What you can do with it". `on.svg` copies the menu in App/PowerMenu.swift, so change

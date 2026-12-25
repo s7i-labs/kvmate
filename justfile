@@ -1,7 +1,9 @@
 # Everyday commands. Run `just` to list them.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-project := "-project KVMate.xcodeproj -derivedDataPath build"
+# KVMATE_UNSIGNED=1 builds without the S7I Labs signing team, for everyone else
+signing := if env("KVMATE_UNSIGNED", "") == "" { "" } else { " CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=" }
+project := "-project KVMate.xcodeproj -derivedDataPath build" + signing
 swift := "AMTKit App AppTests ConnectionTests FakeAMT FakeAMTServer MessageTests"
 
 _default:
@@ -17,6 +19,7 @@ check: lint test
 lint:
     xcrun swift-format lint --strict --parallel --recursive {{ swift }}
     kit/scan --all
+    kit/workflows
 
 format:
     xcrun swift-format format --in-place --parallel --recursive {{ swift }}
@@ -70,7 +73,7 @@ site-check:
 store-check:
     PYTHONPATH=kit python3 -c 'import config, listing; t = listing.read(config.load()); print(*(f"{n} {listing.size(n, t[n])}/{m}" for n, m in listing.LIMITS.items()), sep="\n"); print(*sum(listing.problems(t), []), sep="\n")'
 
-# Photographs the app with the owner's server for the App Store and the website. Its windows show up for a few seconds
+# Photographs the app with a real computer's screen for the App Store and the website. Its windows show up for a few seconds
 store-pictures: generate
     rm -rf build/store build/store.xcresult
     TEST_RUNNER_STORE_PICTURES=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/StorePictureTests -parallel-testing-enabled NO -resultBundlePath build/store.xcresult -quiet

@@ -1,0 +1,31 @@
+KVMate
+Copyright 2026 S7I Labs LLC
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+KVMate is based on the work of other open source projects.
+
+MeshCommander and MeshCentral, by Ylian Saint-Hilaire
+  https://github.com/Ylianst/MeshCommander
+  Copyright 2017-2020 Intel Corporation
+  https://github.com/Ylianst/MeshCentral
+  Copyright 2017-2025 Intel Corporation
+  Licensed under the Apache License, Version 2.0
+
+  The code that talks to Intel AMT, in AMTKit, is written in Swift after
+  their JavaScript. It was changed: ported to Swift, reduced to what this
+  app uses, and made stricter about malformed input. The files that follow
+  theirs say so at the top or beside the code.
+
+QuMesh, by Ben Collins
+  https://github.com/benmcollins/QuMesh
+  Copyright 2026 Ben Collins
+  Licensed under the Apache License, Version 2.0
+
+  Several features and fixes in how KVMate talks to AMT follow ideas in
+  QuMesh.
+
+Trademarks
+  Intel and Intel vPro are trademarks of Intel Corporation. HP and its logos
+  belong to HP Inc. and appear in pictures of an HP computer's screen, which
+  the license above doesn't cover. KVMate isn't made or endorsed by either.

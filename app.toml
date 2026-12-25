@@ -7,6 +7,6 @@ domain = "kvmate.s7i.dev"
 support_email = "admin@s7i.dev"           # the studio's public address
 category = "UTILITIES"
 price = "free"
-territories = "all except CHN"             # decided by the owner: everywhere but mainland China, and new ones as Apple adds them
+territories = "all except CHN"             # everywhere but mainland China, and new ones as Apple adds them
 
 [features]

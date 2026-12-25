@@ -4,7 +4,7 @@ import FakeAMT
 import SwiftUI
 import XCTest
 
-/// Photographs the app's real windows for the App Store and the website, with the owner's own server
+/// Photographs the app's real windows for the App Store and the website, with a real server
 /// in them: `metadata/real/screen.png` is its startup screen, taken from its video output, and the
 /// status is what it reported on 23 December 2026. Its name stands where its address was. The
 /// windows show up for a few seconds, so it only runs for `just store-pictures`.

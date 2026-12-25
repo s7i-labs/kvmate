@@ -22,3 +22,6 @@ node_modules/
 *.mobileprovision
 site/node_modules/
 site/.wrangler/
+
+# Plans and App Store answers, for the owner only
+/private/

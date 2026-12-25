@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Keeps strangers' pull requests away from our servers and secrets. `just lint` and CI run it.
+
+Pull requests to a public repository run the code in them. So the workflows here use only GitHub's own machines, read
+only the code, get no secrets, and name the exact version of every action.
+"""
+import re
+import sys
+from pathlib import Path
+
+FORBIDDEN = {
+    r"self-hosted|homelab": "runs on our own server",
+    r"pull_request_target|workflow_run|issue_comment": "gives a stranger's pull request our rights",
+    r"secrets\.|secrets:\s*inherit|toJSON\(secrets": "uses a secret",
+    r":\s*write\b|write-all": "can change the repository",
+}
+MACHINES = re.compile(r"(ubuntu|macos|xcode)-[\w.-]+")
+
+problems = []
+for path in sorted(Path(__file__).resolve().parent.parent.glob(".github/workflows/*")):
+    text = path.read_text()
+    if not re.search(r"^permissions:", text, re.M): problems.append(f"{path.name}: has no permissions at the top")
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.split(" #")[0]
+        if line.strip().startswith("#"): continue
+        for pattern, why in FORBIDDEN.items():
+            if re.search(pattern, line): problems.append(f"{path.name}:{number}: {why}")
+        machine = re.search(r"runs-on:\s*(.*)", line)
+        if machine and not MACHINES.fullmatch(machine[1].strip()): problems.append(f"{path.name}:{number}: isn't one of GitHub's machines")
+        action = re.search(r"uses:\s*(\S+)", line)
+        if action and not re.search(r"@[0-9a-f]{40}$", action[1]): problems.append(f"{path.name}:{number}: needs the action's full commit, not a tag")
+print(*problems, sep="\n", end="\n" if problems else "")
+print("workflows:", f"{len(problems)} problems" if problems else "safe for pull requests from anyone")
+sys.exit(bool(problems))

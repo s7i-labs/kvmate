@@ -8,7 +8,7 @@
 # The bucket is laid out like Aero's. A version's file never changes once it's there. The two files that do, KVMate.dmg
 # (the newest, for the website's link) and update.json (for Homebrew's livecheck), go last.
 #
-# Ask the owner before notarize and publish. Run inside `nix develop`.
+# notarize and publish need the keys of S7I Labs. Run inside `nix develop`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
