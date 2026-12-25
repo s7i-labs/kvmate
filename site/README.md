@@ -1,6 +1,7 @@
 # The website: kvmate.s7i.dev
 
-A home page (`/`, also the App Store support page), how to set up AMT (`/setup`) and the privacy policy (`/privacy`). No scripts and no trackers: the
+A home page (`/`, also the App Store support page), how to set up AMT (`/setup`), an article about AMT for people who may
+never install the app (`/built-in-kvm`) and the privacy policy (`/privacy`). No scripts and no trackers: the
 header in `public/_headers` blocks both. It's online. To publish a change (S7I Labs only): `npm ci`,
 then `npx wrangler deploy`, in this folder.
 
