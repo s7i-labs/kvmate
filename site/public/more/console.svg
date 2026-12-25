@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220" font-family="ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" fill="#F5F5F7">
+<!-- A Linux server's sign-in on its serial port -->
+<rect width="360" height="220" fill="#161618"/>
+<text x="28" y="60" fill="#BDBDC3">[  OK  ] Reached target</text>
+<text x="28" y="86" fill="#BDBDC3">Multi-User System.</text>
+<text x="28" y="132">homelab login: root</text>
+<text x="28" y="158">Password:</text><rect x="124" y="144" width="10" height="18" fill="#6CB4FF"/>
+</svg>

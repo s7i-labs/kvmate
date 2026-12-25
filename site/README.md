@@ -18,3 +18,6 @@ computer. `hp-options.svg` is drawn by `site/draw-hp`, measured from `metadata/r
 
 `public/jobs/` has the four drawings under "What you can do with it". `on.svg` copies the menu in App/PowerMenu.swift, so change
 both. The other three are typical screens, not pictures of a real one.
+
+`public/more/` has the drawings under "More features". The words in `find.svg`, `copy.svg`, `hardware.svg` and `display.svg` come
+from the app; the computers are examples.

@@ -5,4 +5,9 @@
     <p>It's off until you turn it on, and the app shows when an assistant is looking. What it sees goes to the company that makes it. It connects through MCP, a standard way for assistants to use apps.</p>
   </div>
   {{ picture settings | Settings, with the menu bar, notifications, and the switch that lets assistants see your computers, all off }}
+  <!-- The same words as the command in App/SettingsView.swift, so change both -->
+  <div class="connect">
+    <p>To connect Claude Code, turn it on in KVMate's Settings and press Copy Command. You get this, with your own secret token in it:</p>
+    <p class="command"><code>claude mcp add <span>--scope user</span> <span>--transport http</span> kvmate http://127.0.0.1:28716/mcp <span>--header</span> "Authorization: <span>Bearer YOUR_TOKEN"</span></code></p>
+  </div>
 </li>

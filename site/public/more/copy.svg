@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220" font-family="ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" fill="#F5F5F7">
+<!-- Text chosen in a picture of the screen, with the buttons from App/StillText.swift -->
+<rect width="360" height="220" fill="#161618"/>
+<text x="28" y="58" fill="#BDBDC3">Kernel panic - not syncing:</text>
+<rect x="24" y="72" width="276" height="28" fill="#0060C7"/><text x="28" y="92" textLength="268" fill="#FFFFFF">VFS: Unable to mount root fs</text>
+<g font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15"><rect x="86" y="150" width="96" height="36" rx="18" fill="#3A3A3E"/><text x="134" y="173.500" text-anchor="middle">Copy All</text>
+<rect x="194" y="150" width="80" height="36" rx="18" fill="#F5F5F7"/><text x="234" y="173.500" text-anchor="middle" fill="#1D1D1F">Done</text></g>
+</svg>

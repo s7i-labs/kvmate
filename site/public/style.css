@@ -99,7 +99,7 @@ li + li { margin-top: 0.75rem; }
 .hero p { margin-inline: auto; }
 .brew { margin-block: 2.5rem 0; }
 .brew code { display: inline-block; max-width: 100%; padding: 0.8rem 1.25rem; border-radius: 14px; background: var(--signal); color: var(--on-signal); font: 500 1rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
-.brew span { white-space: nowrap; }
+.brew span, .command span { white-space: nowrap; }
 .hero .quiet { margin-block: 1.5rem 0; font-size: 0.9375rem; }
 /* The list of computers behind, and one of their screens in front */
 .pair { display: grid; grid-template-columns: repeat(12, 1fr); max-width: 72rem; margin-inline: auto; padding-bottom: clamp(1rem, 3vw, 2.5rem); }
@@ -133,6 +133,12 @@ li + li { margin-top: 0.75rem; }
 .step p { max-width: 34rem; margin: 0; font-size: 1.0625rem; }
 .step p + p { margin-top: 0.85rem; }
 .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 3rem 3.5rem; margin-top: 3.5rem; }
+
+.drawn img { display: block; width: 100%; height: auto; margin-bottom: 1.25rem; border: 1px solid var(--hairline); border-radius: 14px; }
+.connect { grid-column: 1 / -1; }
+.connect p { max-width: 42rem; }
+.connect .command { max-width: none; margin-top: 1.25rem; }
+.command code { display: block; padding: 1.25rem 1.5rem; border-radius: 14px; background: var(--field); color: var(--on-field); font: 400 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 
 .field { background: var(--field); }
 .field h2 { color: var(--on-field); }
