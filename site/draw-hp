@@ -1,0 +1,116 @@
+#!/usr/bin/env swift
+// Redraws HP's Remote Management Options page as site/public/setup/hp-options.svg, measured from the picture in
+// metadata/real/hp-options.jpeg. The empty right side is left out, so it can be read on a phone. The letters are
+// outlines, so they look the same in every browser. HP's own typeface isn't free to use; PT Sans is the closest that is.
+// Run it from the project folder: site/draw-hp [font] [file]
+import CoreText
+import Foundation
+
+let arguments = CommandLine.arguments
+let font = CTFontCreateWithName((arguments.count > 1 ? arguments[1] : "PTSans-Regular") as CFString, 15.4, nil)
+let file = arguments.count > 2 ? arguments[2] : "site/public/setup/hp-options.svg"
+let ink = "#262626"
+let checkmark = "#3A9BD0"
+let blue = "#30B6FF"
+var parts: [String] = []
+var shapes: [CGGlyph: String] = [:]
+
+func number(_ value: CGFloat) -> String { String(format: "%g", (value * 100).rounded() / 100) }
+
+/// Words from `x` to `end`, the width they have in the picture
+func write(_ words: String, _ x: CGFloat, _ end: CGFloat, _ baseline: CGFloat, _ color: String = ink) {
+  let line = CTLineCreateWithAttributedString(
+    NSAttributedString(string: words, attributes: [
+      NSAttributedString.Key(kCTFontAttributeName as String): font,
+      NSAttributedString.Key(kCTLigatureAttributeName as String): 0,
+    ]))
+  let stretch = (end - x) / CTLineGetTypographicBounds(line, nil, nil, nil)
+  var letters = ""
+  for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+    let count = CTRunGetGlyphCount(run)
+    var glyphs = [CGGlyph](repeating: 0, count: count)
+    var places = [CGPoint](repeating: .zero, count: count)
+    CTRunGetGlyphs(run, CFRange(), &glyphs)
+    CTRunGetPositions(run, CFRange(), &places)
+    for (glyph, place) in zip(glyphs, places) where outline(glyph) {
+      letters += "<use href=\"#g\(glyph)\" x=\"\(number(place.x))\"/>"
+    }
+  }
+  parts.append(
+    "<g transform=\"translate(\(number(x)) \(number(baseline))) scale(\(String(format: "%.4f", stretch)) 1)\" fill=\"\(color)\" stroke=\"\(color)\" stroke-width=\"0.4\">\(letters)</g>")
+}
+
+/// Keeps each letter's shape once. False for a space, which has none.
+func outline(_ glyph: CGGlyph) -> Bool {
+  guard let shape = CTFontCreatePathForGlyph(font, glyph, nil), !shape.isEmpty else { return false }
+  guard shapes[glyph] == nil else { return true }
+  var path = ""
+  shape.applyWithBlock { step in
+    let points = step.pointee.points
+    func at(_ index: Int) -> String { number(points[index].x) + " " + number(-points[index].y) }
+    switch step.pointee.type {
+    case .moveToPoint: path += "M" + at(0)
+    case .addLineToPoint: path += "L" + at(0)
+    case .addQuadCurveToPoint: path += "Q" + at(0) + " " + at(1)
+    case .addCurveToPoint: path += "C" + at(0) + " " + at(1) + " " + at(2)
+    case .closeSubpath: path += "Z"
+    @unknown default: break
+    }
+  }
+  shapes[glyph] = path
+  return true
+}
+
+func tick(_ middle: CGFloat, _ isOn: Bool) {
+  parts.append("<rect x=\"16.5\" y=\"\(number(middle - 7.5))\" width=\"14\" height=\"14\" fill=\"#FFFFFF\" stroke=\"#6B6B6B\"/>")
+  if isOn {
+    parts.append("<path d=\"M19.500 \(number(middle))l3 3.700 5.500-7.900\" fill=\"none\" stroke=\"\(checkmark)\" stroke-width=\"2.700\"/>")
+  }
+}
+
+func help(_ x: CGFloat, _ middle: CGFloat, _ circle: String, _ mark: String) {
+  parts.append("<circle cx=\"\(number(x))\" cy=\"\(number(middle))\" r=\"7.7\" fill=\"\(circle)\"/>")
+  parts.append(
+    "<path d=\"M\(number(x - 2.6)) \(number(middle - 1.8))a2.600 2.600 0 1 1 3.900 2.250q-1.300.75-1.300 2\" fill=\"none\" stroke=\"\(mark)\" stroke-width=\"1.900\"/>"
+      + "<circle cx=\"\(number(x))\" cy=\"\(number(middle + 4.7))\" r=\"1.150\" fill=\"\(mark)\"/>")
+}
+
+func choice(_ words: String, _ end: CGFloat, _ middle: CGFloat, _ width: CGFloat) {
+  parts.append("<rect x=\"313.500\" y=\"\(number(middle - 11.5))\" width=\"\(number(width))\" height=\"22\" rx=\"3\" fill=\"#FFFFFF\" stroke=\"#6B6B6B\"/>")
+  let right = 313.5 + width
+  parts.append("<path d=\"M\(number(right - 12)) \(number(middle - 9.5))h9l-4.500 5z\" fill=\"#6B6B6B\"/>")
+  write(words, 315, end, middle + 5)
+}
+
+write("Remote Management Options", 12, 200, 23.5)
+parts.append("<rect x=\"12\" y=\"59\" width=\"436\" height=\"31\" fill=\"\(blue)\"/>")
+tick(74.5, true)
+write("Intel Active Management Technology (AMT)", 31, 307, 79.5, "#FFFFFF")
+help(323, 74.5, "#FFFFFF", blue)
+tick(105.5, false)
+write("USB Key Provisioning Support", 31, 219, 110.5)
+tick(136.5, true)
+write("USB Redirection Support", 31, 186, 141.5)
+write("Unconfigure AMT on next boot", 12, 205, 172.5)
+choice("Do Not Apply", 396, 167.5, 95)
+help(426, 167.5, "#999999", "#FFFFFF")
+write("SOL Terminal Emulation Mode", 12, 203, 203.5)
+choice("ANSI", 343.5, 198.5, 93)
+tick(229.5, true)
+write("Show Unconfigure ME Confirmation Prompt", 31, 306, 234.5)
+tick(260.5, false)
+write("Verbose Boot Messages", 31, 182, 265.5)
+tick(291.5, false)
+write("Watchdog Timer", 31, 135, 296.5)
+help(151.5, 291.5, "#999999", "#FFFFFF")
+
+let svg = """
+  <svg xmlns="http://www.w3.org/2000/svg" width="448" height="314" viewBox="0 0 448 314">
+  <!-- Made by site/draw-hp from metadata/real/hp-options.jpeg -->
+  <defs>\(shapes.keys.sorted().map { "<path id=\"g\($0)\" d=\"\(shapes[$0]!)\"/>" }.joined())</defs>
+  <rect width="448" height="314" fill="#FFFFFF"/>
+  \(parts.joined(separator: "\n"))
+  </svg>
+
+  """
+try svg.write(toFile: file, atomically: true, encoding: .utf8)

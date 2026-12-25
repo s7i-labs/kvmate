@@ -107,11 +107,13 @@ li + li { margin-top: 0.75rem; }
 .pair picture:first-child { grid-column: 1 / 9; }
 .pair picture:last-child { grid-column: 4 / 13; margin-top: 21%; }
 
-/* Four jobs: two by two, or a column on phones */
-.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.25rem; margin: 3.5rem 0 0; padding: 0; list-style: none; }
-.jobs li { margin: 0; padding: clamp(1.5rem, 3vw, 2.25rem); border-radius: 18px; background: var(--field); }
-.jobs h3 { color: var(--on-field); font-size: 1.25rem; }
-.jobs p { margin: 0; color: var(--on-field-soft); }
+/* Four jobs, each with a drawing: two by two, or a column on phones */
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: clamp(3rem, 6vw, 5rem) clamp(2rem, 5vw, 4rem); margin: 4rem 0 0; padding: 0; list-style: none; }
+.jobs li { margin: 0; }
+.jobs img { display: block; width: 100%; height: auto; margin-bottom: 1.5rem; border: 1px solid var(--hairline); border-radius: 18px; }
+.jobs h3 { font-size: 1.25rem; }
+.jobs p { margin: 0; }
+.jobs + .small { margin-top: clamp(3rem, 6vw, 5rem); }
 
 .plan { display: grid; gap: 2.5rem 3.5rem; margin: 3.5rem 0 0; padding: 0; list-style: none; }
 .plan li, .more li { margin: 0; }

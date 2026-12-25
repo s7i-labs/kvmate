@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" fill="#F5F5F7">
+<!-- The kind of question an encrypted Linux disk asks as it starts -->
+<rect width="560" height="300" fill="#161618"/>
+<text x="40" y="126">Please enter passphrase for disk root:</text>
+<rect x="40" y="150" width="480" height="52" rx="10" fill="none" stroke="#6CB4FF" stroke-width="2"/>
+<circle cx="66" cy="176" r="5"/><circle cx="86" cy="176" r="5"/><circle cx="106" cy="176" r="5"/><circle cx="126" cy="176" r="5"/><circle cx="146" cy="176" r="5"/><circle cx="166" cy="176" r="5"/><circle cx="186" cy="176" r="5"/><circle cx="206" cy="176" r="5"/><circle cx="226" cy="176" r="5"/>
+<path d="M242 164v24" stroke="#6CB4FF" stroke-width="2.5"/>
+</svg>

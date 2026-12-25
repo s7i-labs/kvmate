@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" font-family="ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="20" fill="#F5F5F7">
+<!-- What Linux writes when it can't find its disk, shortened -->
+<rect width="560" height="300" fill="#161618"/>
+<text x="40" y="100" fill="#A1A1A6">VFS: Cannot open root device</text>
+<text x="40" y="136" fill="#FFFFFF" font-weight="600">Kernel panic - not syncing:</text>
+<text x="40" y="172" fill="#FFFFFF" font-weight="600">VFS: Unable to mount root fs</text>
+<text x="40" y="208" fill="#FFFFFF" font-weight="600">on unknown-block(0,0)</text>
+</svg>

@@ -46,10 +46,10 @@
         <h2 id="stages">What you can do with it</h2>
         <p class="intro">Intel AMT is part of the PC's hardware, so it doesn't need Windows or Linux to be running.</p>
         <ul class="jobs">
-          <li><h3>Turn it on</h3><p>Even after it's shut down, as long as it has power and a network cable.</p></li>
-          <li><h3>Change BIOS settings</h3><p>Restart it into BIOS setup, and use the menus with your own keyboard.</p></li>
-          <li><h3>Unlock its disk</h3><p>Type the password it asks for before Windows or Linux can load.</p></li>
-          <li><h3>Find out why it crashed</h3><p>Read the error on its screen, then restart it.</p></li>
+          <li><img src="/jobs/on.svg" width="560" height="300" loading="lazy" alt="The Power menu for a computer that's off, with Power On chosen"><h3>Turn it on</h3><p>Even after it's shut down, as long as it has power and a network cable.</p></li>
+          <li><img src="/jobs/bios.svg" width="560" height="300" loading="lazy" alt="A BIOS page with the boot order: USB drive, internal SSD, network"><h3>Change BIOS settings</h3><p>Restart it into BIOS setup, and use the menus with your own keyboard.</p></li>
+          <li><img src="/jobs/unlock.svg" width="560" height="300" loading="lazy" alt="A startup screen asking for the disk's passphrase"><h3>Unlock its disk</h3><p>Type the password it asks for before Windows or Linux can load.</p></li>
+          <li><img src="/jobs/crash.svg" width="560" height="300" loading="lazy" alt="A Linux error that says it can't find its disk"><h3>Find out why it crashed</h3><p>Read the error on its screen, then restart it.</p></li>
         </ul>
         <p class="small">If you know IPMI or iLO from servers, it's the same idea in an office PC.</p>
       </section>
@@ -73,8 +73,8 @@
         </ol>
         <div class="look">
         <figure>
-          <img class="menu" src="/setup/hp-options.svg" width="640" height="436" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked">
-          <figcaption>Redrawn from an HP desktop's BIOS setup, under Advanced, Remote Management Options.</figcaption>
+          <img class="menu" src="/setup/hp-options.svg" width="448" height="314" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked">
+          <figcaption>On an HP desktop, it's in BIOS setup under Advanced, Remote Management Options.</figcaption>
         </figure>
         <div>
           <h3>Buying one?</h3>
@@ -85,17 +85,6 @@
           <p>The app has a demo to look around in.</p>
         </div>
         </div>
-      </section>
-
-      <section class="band field" aria-labelledby="safe">
-        <h2 id="safe">Is it safe to turn on?</h2>
-        <p class="intro">It's a fair question. AMT can control the whole computer, and in 2017 Intel had to fix a serious hole in it. New computers come with AMT not set up, so using it is your choice. If you do:</p>
-        <ul class="more">
-          <li><h3>Update the BIOS first</h3><p>Install the newest one from the computer's maker. That's how fixes for AMT arrive. If there's none for an old model, leave AMT off.</p></li>
-          <li><h3>Keep it at home</h3><p>Use it on a network you trust. Never open it to the internet, for example with port forwarding on your router.</p></li>
-          <li><h3>Choose a strong password</h3><p>Anyone who has it can control the computer. KVMate can keep it in your Mac's Keychain.</p></li>
-          <li><h3>Let KVMate watch the connection</h3><p>It uses encryption when the computer offers it and asks you when it doesn't. It warns you if the computer's certificate changes.</p></li>
-        </ul>
       </section>
 
       <section class="band" aria-labelledby="inside">

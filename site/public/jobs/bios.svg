@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" fill="#F5F5F7">
+<!-- A startup order page like the ones in most BIOS setups. Not one maker's real page -->
+<rect width="560" height="300" fill="#161618"/>
+<text x="40" y="66" font-size="22" font-weight="600">Boot Order</text>
+<path d="M40 88h480" stroke="#48484D"/>
+<rect x="28" y="104" width="504" height="48" rx="10" fill="#0060C7"/>
+<text x="48" y="135" fill="#FFFFFF">1</text><text x="88" y="135">USB drive</text>
+<text x="48" y="191" fill="#BDBDC3">2</text><text x="88" y="191">Internal SSD</text>
+<text x="48" y="247" fill="#BDBDC3">3</text><text x="88" y="247">Network</text>
+<path d="M492 123l6-6 6 6M492 133l6 6 6-6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

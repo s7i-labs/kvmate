@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" fill="#F5F5F7">
+<!-- The app's power menu for a computer that's off: same words and order as App/PowerMenu.swift -->
+<rect width="560" height="300" fill="#161618"/>
+<text x="40" y="58" font-size="22" font-weight="600">Office PC</text>
+<text x="40" y="86" font-size="18" fill="#BDBDC3">Power: Off</text>
+<rect x="436" y="34" width="84" height="48" rx="24" fill="#3A3A3E"/>
+<path d="M458.5 51.5a10.5 10.5 0 1 0 13 0M465 45v12" fill="none" stroke="#F5F5F7" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M489 55.500l5.500 5.500 5.500-5.500" fill="none" stroke="#F5F5F7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="196" y="96" width="324" height="164" rx="16" fill="#2F2F33" stroke="#4A4A4F"/>
+<rect x="204" y="104" width="308" height="44" rx="10" fill="#0060C7"/>
+<text x="222" y="133" fill="#FFFFFF">Power On…</text>
+<text x="222" y="177">Power On into BIOS Setup…</text>
+<path d="M222 201h272" stroke="#55555A"/>
+<text x="222" y="237">Start Once From</text>
+<path d="M486 224l6 6.500-6 6.500" fill="none" stroke="#BDBDC3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

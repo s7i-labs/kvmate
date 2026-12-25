@@ -14,4 +14,7 @@ changes what it saves or sends, change `../policy/` in the same commit, and the 
 `public/screens/` has pictures of the app with the owner's real server and three example names in the list, in light and dark: `just store-pictures`.
 
 `public/setup/` has the AMT menu for the setup guide, drawn by `site/draw-setup` with the same words as on the owner's HP
-computer. `hp-options.svg` is redrawn from `metadata/real/hp-options.jpeg`. App/HelpView.swift has the same steps, so change both.
+computer. `hp-options.svg` is drawn by `site/draw-hp`, measured from `metadata/real/hp-options.jpeg`. App/HelpView.swift has the same steps, so change both.
+
+`public/jobs/` has the four drawings under "What you can do with it". `on.svg` copies the menu in App/PowerMenu.swift, so change
+both. The other three are typical screens, not pictures of a real one.
