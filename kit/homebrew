@@ -48,9 +48,9 @@ end
 EOF
 }
 
-# put <file> <path under kvmate/stable> <type> <cache>
+# Uses the account that `wrangler login` signed in to. put <file> <path under kvmate/stable> <type> <cache>
 put() {
-  op plugin run -- wrangler r2 object put "$bucket/kvmate/stable/$2" --remote \
+  wrangler r2 object put "$bucket/kvmate/stable/$2" --remote \
     --file "$1" --content-type "$3" --cache-control "$4"
 }
 
@@ -80,13 +80,14 @@ publish)
   xcrun stapler validate "$dmg"
   sha=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
   file=$version/KVMate-$version.dmg
-  # Never replace a version that's out: its cask names the old checksum
-  case $(curl -s -o "$out/live.dmg" -w '%{http_code}' "$feed/$file") in
+  # Never replace a version that's out: its cask names the old checksum.
+  # The ?check keeps Cloudflare from remembering "not found" for the real address, and from answering from memory.
+  case $(curl -s -o "$out/live.dmg" -w '%{http_code}' "$feed/$file?check=before-$(date +%s)") in
   404) put "$dmg" "$file" application/x-apple-diskimage "public, max-age=31536000, immutable" ;;
   200) ;;
   *) echo "Can't tell whether $feed/$file is there" && exit 1 ;;
   esac
-  curl -sf -o "$out/live.dmg" "$feed/$file"
+  curl -sf -o "$out/live.dmg" "$feed/$file?check=after-$(date +%s)"
   [ "$(shasum -a 256 "$out/live.dmg" | cut -d' ' -f1)" = "$sha" ] || { echo "$file there is a different build" && exit 1; }
   put "$dmg" KVMate.dmg application/x-apple-diskimage "public, max-age=300"
   printf '{ "version": "%s", "url": "%s", "sha256": "%s" }\n' "$version" "$feed/$file" "$sha" >"$out/update.json"
