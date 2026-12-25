@@ -97,6 +97,13 @@ final class PictureTests: XCTestCase {
     try await draw(
       ScreenWindow(model: model, screen: model.screen).frame(width: 900, height: 520), "4-screen"
     ) { model.screen.phase == .live && model.screen.image != nil }
+    amt.withState { $0.minute = 0.5 }
+    model.screen.minute = .seconds(0.5)
+    model.openScreen()
+    try await draw(
+      ScreenWindow(model: model, screen: model.screen).environment(library)
+        .frame(width: 900, height: 520), "24-closed-unused"
+    ) { model.screen.phase == .closedUnused(minutes: 3) }
     model.tab = .overview
     try await drawWindow(library, "20-seen", width: 760)
     model.disconnect()

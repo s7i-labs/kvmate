@@ -22,6 +22,7 @@ final class FakeScreen: @unchecked Sendable {
   private var isNew = true
   private var tiler = Tiler()
   private var requests = 0
+  private var uses = 0
   private var machine: (any Machine)? { amt.withState { $0.machine } }
 
   init(connection: NWConnection, amt: FakeAMT) {
@@ -92,6 +93,7 @@ final class FakeScreen: @unchecked Sendable {
           + [0, 0, 0] + [0, 0, 0, 4] + Array("fake".utf8))
       send([3, 0, 0, 0, 0, 0, 0, 16] + Array("\0KvmDataChannel\0".utf8))
       stage = .running
+      noticeUse()
       return 1
     case .running:
       return message()
@@ -180,6 +182,20 @@ final class FakeScreen: @unchecked Sendable {
     send([0x2A, 0, 0, 0, 0, 0, 0, 0] + length + text)
   }
 
+  /// Only keys and the pointer count. A real AMT 16.1 closes the screen even when it gets the
+  /// data channel's keep-alive messages.
+  private func noticeUse() {
+    let (minute, settings) = amt.withState {
+      ($0.minute, $0.objects["IPS_KVMRedirectionSettingData"])
+    }
+    let minutes = settings?.first { $0.0 == "SessionTimeout" }.flatMap { Double($0.1) } ?? 0
+    uses += 1
+    guard minutes > 0 else { return }
+    amt.queue.asyncAfter(deadline: .now() + minutes * minute) { [weak self, uses] in
+      if let self, uses == self.uses { close() }
+    }
+  }
+
   private func message() -> Int? {
     let length: Int
     switch buffer.first {
@@ -224,6 +240,7 @@ final class FakeScreen: @unchecked Sendable {
       // A server only answers when something has changed. This one always has news.
       amt.queue.asyncAfter(deadline: .now() + 0.05) { self.draw(self.pointerSquare()) }
     case 4, 5:
+      noticeUse()
       amt.withState { $0.input.append(message) }
       if message[0] == 5 {
         square = (Int(message[2]) << 8 + Int(message[3]), Int(message[4]) << 8 + Int(message[5]))

@@ -178,6 +178,16 @@ final class AdministrationTests: XCTestCase {
     }
   }
 
+  func testScreenTimeout() async throws {
+    let client = try await client()
+    for minutes in [30, 0] {
+      try await client.setScreenTimeout(minutes: minutes)
+      let status = try await client.status()
+      XCTAssertEqual(status.screenTimeout, minutes)
+      XCTAssertEqual(status.shownDisplay, 0, "Changed something else")
+    }
+  }
+
   func testFeaturesChangeOneAtATime() async throws {
     let client = try await client()
     func features() async throws -> [Bool?] {

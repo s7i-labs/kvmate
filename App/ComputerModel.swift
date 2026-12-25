@@ -378,6 +378,10 @@ final class ComputerModel: Identifiable {
     await change { try await $0.showDisplay(number) }
   }
 
+  func setScreenTimeout(minutes: Int) async {
+    await change { try await $0.setScreenTimeout(minutes: minutes) }
+  }
+
   func perform(_ action: PowerAction) async {
     await change { try await $0.perform(action) }
   }
@@ -486,6 +490,7 @@ final class ComputerModel: Identifiable {
     let (host, security, ports) = (host, security, ports)
     let controlsCompression = (status.majorVersion ?? 0) >= 16
     let pictureLimit = PictureLimit.of(version: status.version)
+    screen.minutesUnused = { [weak self] in self?.status.screenTimeout }
     screen.start(
       hasSeveralDisplays: (status.activeDisplays ?? 0) > 1,
       needsConsent: status.consentRequired == true

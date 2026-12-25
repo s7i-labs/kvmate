@@ -220,7 +220,7 @@ final class AssistantTools {
       }
     }
     switch model.screen.phase {
-    case .idle, .failed:
+    case .idle, .failed, .closedUnused:
       if model.status.consentRequired == true {
         throw Problem(
           "\(model.title) shows a code on its display that someone has to enter. The person can "
@@ -243,6 +243,9 @@ final class AssistantTools {
   private func frame(_ model: ComputerModel) throws -> Framebuffer {
     if case .failed(let reason) = model.screen.phase { throw Problem(reason) }
     if model.screen.phase == .idle { throw Problem("The remote screen was closed in the app.") }
+    if case .closedUnused = model.screen.phase {
+      throw Problem("AMT closed the remote screen, since nobody used it. Look again to reopen it.")
+    }
     guard let frame = model.screen.frame else {
       throw Problem("The remote screen hasn't shown a picture yet.")
     }

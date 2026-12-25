@@ -436,6 +436,16 @@ extension AMTClient {
     }
   }
 
+  public func setScreenTimeout(minutes: Int) async throws {
+    let name = "IPS_KVMRedirectionSettingData"
+    var settings = try await get(name)
+    settings["SessionTimeout"] = "\(minutes)"
+    try await send(.put(settings), to: name)
+    guard try await get(name).int("SessionTimeout") == minutes else {
+      throw AMTError.notApplied("an unused remote screen closes after the same time as before")
+    }
+  }
+
   public func setFeature(_ feature: RemoteFeature, isOn: Bool) async throws {
     switch feature {
     case .screen:
