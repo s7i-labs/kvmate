@@ -30,6 +30,7 @@ final class FakeScreen: @unchecked Sendable {
   }
 
   func close() { connection.cancel() }
+  func reset() { connection.forceCancel() }
 
   func receive() {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, end, error in

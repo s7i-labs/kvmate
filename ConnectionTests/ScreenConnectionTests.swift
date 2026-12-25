@@ -127,11 +127,19 @@ final class ScreenConnectionTests: XCTestCase {
     connection.stop()
   }
 
+  /// However it ends, an open session was lost. "Unreachable" is for one that never opened.
   func testRestartClosesTheSession() async {
-    var (connection, events) = connect()
-    _ = await events.next()
-    amt.disconnectScreens()
-    guard case .connectionLost = await closing(&events) else { return XCTFail("Still open") }
-    connection.stop()
+    for abruptly in [false, true] {
+      for _ in 0..<25 {
+        var (connection, events) = connect()
+        _ = await events.next()
+        amt.disconnectScreens(abruptly: abruptly)
+        let error = await closing(&events)
+        guard case .connectionLost = error else {
+          return XCTFail("\(String(describing: error)), abruptly: \(abruptly)")
+        }
+        connection.stop()
+      }
+    }
   }
 }

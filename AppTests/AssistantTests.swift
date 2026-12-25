@@ -1,5 +1,6 @@
 import AMTKit
 import FakeAMT
+import Vision
 import XCTest
 
 /// Talks to the app's server as an assistant would, with the fake computer behind it
@@ -240,6 +241,7 @@ final class AssistantTests: XCTestCase {
   }
 
   func testFindsTextInTheDemo() async throws {
+    try await skipIfThisMacCannotRead()
     library.showDemo()
     var reply = try await call("screenshot")
     XCTAssertTrue(reply.text.contains("Say which computer"), reply.text)
@@ -248,6 +250,22 @@ final class AssistantTests: XCTestCase {
       ["computer": "demo", "until": "text", "text": "WELCOME to the demo", "seconds": 20])
     XCTAssertTrue(reply.text.hasPrefix("The text is on the screen."), reply.text)
     library[Computer.demoID]?.disconnect()
+  }
+
+  /// macOS can't recognize text on some virtual Macs, such as GitHub's. Asked of macOS itself, so
+  /// that a fault in the app still fails.
+  private func skipIfThisMacCannotRead() async throws {
+    let context = try XCTUnwrap(
+      CGContext(
+        data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let image = try XCTUnwrap(context.makeImage())
+    var request = RecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    do { _ = try await request.perform(on: image) } catch {
+      throw XCTSkip("macOS can't recognize text here: \(error)")
+    }
   }
 
   // MARK: What stays with the person
