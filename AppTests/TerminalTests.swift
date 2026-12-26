@@ -52,6 +52,28 @@ final class TerminalTests: XCTestCase {
     XCTAssertEqual(terminal.history, [], "Only part of the screen moved")
   }
 
+  /// A BIOS menu draws a frame around all 25 rows of a PC screen
+  func testABIOSScreenHasOneMoreRow() {
+    receive("\u{1B}[2J\u{1B}[24;1Hkeys\u{1B}[25;1Hframe\u{1B}[1;1Htitle")
+    XCTAssertEqual([0, 23, 24].map(line), ["title", "keys", "frame"])
+    XCTAssertEqual(terminal.history, [], "Nothing was pushed off the top")
+    receive("\u{1B}[25;1H\n")
+    XCTAssertEqual(line(23), "frame", "All of it scrolls")
+
+    // What starts next gets the usual screen back
+    receive("\u{1B}[2J")
+    XCTAssertEqual(terminal.screen.count, 24)
+    receive("\u{1B}[24;1Hprompt\n")
+    XCTAssertEqual(line(22), "prompt")
+    receive("\u{1B}[25;1Hframe\u{1B}[H\u{1B}[J")
+    XCTAssertEqual(terminal.screen.count, 24)
+  }
+
+  func testOtherProgramsFindTwentyFourRows() {
+    XCTAssertEqual(receive("\u{1B}[999;999H\u{1B}[6n"), "\u{1B}[24;80R")
+    XCTAssertEqual(terminal.screen.count, 24)
+  }
+
   func testInsertsAndDeletes() {
     receive("abcdef\u{1B}[3G\u{1B}[2P")
     XCTAssertEqual(line(0), "abef")
