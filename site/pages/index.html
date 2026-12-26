@@ -25,27 +25,29 @@
   </head>
   <body class="home">
     <!-- Describes only what's in the build people have, and must agree with the policy. Features: ../features/. -->
+    <header>
+      <a class="mark" href="/"><img src="/icon.svg" width="24" height="24" alt="">KVMate</a>
+      <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="https://github.com/s7i-labs/kvmate">Source</a></nav>
+    </header>
     <div class="hero">
-      <header>
-        <a class="mark" href="/">KVMate</a>
-        <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="https://github.com/s7i-labs/kvmate">Source</a></nav>
-      </header>
       <div class="pitch">
         <h1>Use the KVM built into your Intel&nbsp;AMT&nbsp;PC</h1>
         <!-- No copy button, because the site has no scripts: one click selects the whole command -->
         <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
-        <p class="quiet"><a href="#check">Does my PC have it?</a></p>
+        <p class="quiet"><a class="onward" href="#check">Does my PC have it?</a></p>
       </div>
-      <div class="pair">
+      <div class="tile pair">
         {{ picture status | KVMate's main window. A list of four computers says which are on. The first one is chosen, with the last picture of its screen }}
         {{ picture screen | That computer's own screen in a second window, showing the HP logo as it starts, with buttons for keys, text, pictures and power }}
       </div>
     </div>
     <main>
       <section class="band" aria-labelledby="stages">
-        <h2 id="stages">What you can do with it</h2>
-        <p class="intro">Intel AMT is part of the PC's hardware, so it doesn't need Windows or Linux to be running.</p>
-        <ul class="jobs">
+        <div class="split">
+          <h2 id="stages">What you can do <span>with it</span></h2>
+          <p class="intro">Intel AMT is part of the PC's hardware, so it doesn't need Windows or Linux to be running.</p>
+        </div>
+        <ul class="tiles jobs">
           <li><img src="/jobs/on.svg" width="560" height="300" loading="lazy" alt="The Power menu for a computer that's off, with Power On chosen"><h3>Turn it on</h3><p>Even after it's shut down, as long as it has power and a network cable.</p></li>
           <li><img src="/jobs/bios.svg" width="560" height="300" loading="lazy" alt="A BIOS page with the boot order: USB drive, internal SSD, network"><h3>Change BIOS settings</h3><p>Restart it into BIOS setup, and use the menus with your own keyboard.</p></li>
           <li><img src="/jobs/unlock.svg" width="560" height="300" loading="lazy" alt="A startup screen asking for the disk's passphrase"><h3>Unlock its disk</h3><p>Type the password it asks for before Windows or Linux can load.</p></li>
@@ -54,9 +56,11 @@
         <p class="small">If you know IPMI or iLO from servers, it's the same idea in an office PC.</p>
       </section>
 
-      <section class="band raised" aria-labelledby="check">
-        <h2 id="check">Does your computer have Intel AMT?</h2>
+      <section class="band" aria-labelledby="check">
+        <div class="split">
+        <h2 id="check">Does your computer <span>have Intel AMT?</span></h2>
         <p class="intro">It's mostly in business PCs sold with Intel vPro, including many of the small used ones people buy as home servers. Some HP EliteDesk, Dell OptiPlex and Lenovo ThinkCentre models have it. KVMate can't add it to a computer that doesn't.</p>
+        </div>
         <ol class="plan">
           <li>
             <h3>Look for it</h3>
@@ -72,7 +76,7 @@
           </li>
         </ol>
         <div class="look">
-        <figure>
+        <figure class="tile">
           <img class="menu" src="/setup/hp-options.svg" width="448" height="314" loading="lazy" alt="Remote Management Options in HP's BIOS setup, with Intel Active Management Technology (AMT) ticked">
           <figcaption>On an HP desktop, it's in BIOS setup under Advanced, Remote Management Options.</figcaption>
         </figure>
@@ -89,7 +93,7 @@
 
       <section class="band" aria-labelledby="inside">
         <h2 id="inside">More features</h2>
-        <ul class="more drawn">
+        <ul class="tiles more">
           <li><img src="/more/find.svg" width="360" height="220" loading="lazy" alt="The Find Computers window, with one computer already added and another to add"><h3>Find your computers</h3><p>KVMate can look for computers with AMT on your network.</p></li>
           <li><img src="/more/copy.svg" width="360" height="220" loading="lazy" alt="An error message chosen on the remote screen, with a Copy All button"><h3>Copy text off the screen</h3><p>Select an error message and copy it, even in BIOS setup.</p></li>
           <li><img src="/more/console.svg" width="360" height="220" loading="lazy" alt="A Linux server's sign-in in the text console"><h3>Use a text console</h3><p>Serial over LAN, for Linux servers and other systems that use the serial port.</p></li>
@@ -103,22 +107,32 @@
         </ul>
       </section>
 
-      <section class="band field" aria-labelledby="private">
-        <h2 id="private">Between you and your computer</h2>
+      <section class="band" aria-labelledby="private">
+        <div class="split">
+        <h2 id="private">Between you <span>and your computer</span></h2>
+        <div>
         <p class="intro">KVMate connects straight from your Mac to your computer. We run no server for it, so your screens and passwords never reach us. Saved passwords stay in your Mac's Keychain. The app has no analytics, ads or tracking.</p>
-        <p><a href="/privacy">Read the privacy policy</a></p>
+        <p><a class="onward" href="/privacy">Read the privacy policy</a></p>
+        </div>
+        </div>
       </section>
 
       <section class="band" aria-labelledby="get">
+        <div class="tile get">
         <h2 id="get">Get KVMate</h2>
         <p class="intro">It's free, with no account, for macOS 15 or later. Paste the command into Terminal if you have <a href="https://brew.sh">Homebrew</a>, or <a href="https://releases.kvmate.s7i.dev/kvmate/stable/KVMate.dmg">download the app</a>. It's coming soon to the App Store.</p>
         <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
+        </div>
       </section>
 
-      <section class="band raised" aria-labelledby="support">
+      <section class="band" aria-labelledby="support">
+        <div class="split">
         <h2 id="support">Support</h2>
+        <div>
         <p class="intro">For help, or to tell us what isn't working, email <a href="mailto:admin@s7i.dev">admin@s7i.dev</a>. Say what happened, which macOS version and which computer you have, and its AMT version if the app shows it. Please don't send passwords.</p>
         <p class="intro">The app's Help menu covers connecting for the first time, the question about trusting a computer, and a black screen.</p>
+        </div>
+        </div>
       </section>
     </main>
     <footer>
