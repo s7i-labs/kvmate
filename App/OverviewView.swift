@@ -63,6 +63,9 @@ struct OverviewView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
+      if model.drive.isInUse || model.drive.problem != nil {
+        Section("Disk image") { DriveBar(model: model) }
+      }
       Section("Checkup") {
         ForEach(model.findings) { finding in
           HStack {
@@ -89,7 +92,9 @@ struct OverviewView: View {
       }
       Section {
         DoNotDisturbToggle(model: model)
-        LabeledContent("Connected") { Button("Disconnect", action: model.disconnect) }
+        LabeledContent("Connected") {
+          Button("Disconnect", action: model.disconnect).disabled(!model.canDisconnect)
+        }
       }
     }
     .formStyle(.grouped)

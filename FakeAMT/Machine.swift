@@ -22,7 +22,7 @@ public struct MachinePicture: Sendable {
 }
 
 public enum MachinePower: Equatable, Sendable {
-  public enum Start: Equatable, Sendable { case usual, setup, textSetup, network }
+  public enum Start: Equatable, Sendable { case usual, setup, textSetup, network, image }
   case on(Start)
   case restart(Start)
   case off

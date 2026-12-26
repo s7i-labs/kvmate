@@ -40,6 +40,7 @@ struct ScreenWindow: View {
       }
       .frame(minWidth: 480, minHeight: 300)
       .background(.black)
+      .driveBar(model)
       .toolbar { toolbar }
       .windowToolbarFullScreenVisibility(.onHover)
       .navigationTitle(model.title)

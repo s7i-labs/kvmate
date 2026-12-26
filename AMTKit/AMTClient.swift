@@ -173,6 +173,7 @@ public actor AMTClient: Management {
     } catch {
       // It must not start from there some other day
       if action.device != nil { _ = try? await setBootOrder(nil) }
+      if action.device == .image { _ = try? await prepareBoot(for: .on) }
       throw error
     }
   }
@@ -217,6 +218,7 @@ public actor AMTClient: Management {
     let isLeftover =
       current.bool("BIOSSetup") == true || current.bool("UseSOL") == true
       || (current.int("UefiBootNumberOfParams") ?? 0) > 0
+      || current.bool("UseIDER") == true && current.int("IDERBootDevice") == 1
     if !action.intoSetup && action.device == nil && !isLeftover { return }
     let recovery = action.device == .recovery ? try await recoverySource() : nil
 
@@ -247,6 +249,11 @@ public actor AMTClient: Management {
     }
     settings["BIOSSetup"] = action.intoSetup ? "true" : "false"
     if action.asText { settings["UseSOL"] = "true" }
+    if action.device == .image {
+      settings["UseIDER"] = "true"
+      // The CD drive. 0 is the floppy drive.
+      settings["IDERBootDevice"] = "1"
+    }
     if let recovery {
       settings["UefiBootParametersArray"] = Self.bootParameters(path: recovery.path)
       settings["UefiBootNumberOfParams"] = "2"

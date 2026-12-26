@@ -32,6 +32,10 @@ public final class FakeAMT: @unchecked Sendable {
     /// Key and pointer messages from the remote screen
     public var input: [[UInt8]] = []
     public var screenIsBusy = false
+    /// How many times a drive is refused, as when AMT hasn't noticed that the last one ended
+    public var driveIsBusy = 0
+    /// The one that the app offers, while it's connected
+    public internal(set) var drive: FakeDrive?
     /// A change arrives as AMT announces it, while the screen is open
     public var screenSize = (width: 1280, height: 720)
     /// Closes the screen, as AMT does, when a picture takes more bytes
@@ -95,7 +99,7 @@ public final class FakeAMT: @unchecked Sendable {
   public func stop() {
     queue.sync {
       for listener in listeners { listener.cancel() }
-      dropScreens()
+      dropScreens(everything: true)
     }
   }
 
@@ -104,6 +108,9 @@ public final class FakeAMT: @unchecked Sendable {
     withState { $0.screenOpensAt = Date() + seconds }
     queue.async { self.dropScreens(abruptly: abruptly) }
   }
+
+  /// AMT closes the drive that the app offers
+  public func dropDrive() { queue.async { self.dropScreens(everything: true) } }
 
   /// The machine turned on or off
   public func powerChanged(isOn: Bool) {
@@ -129,7 +136,9 @@ public final class FakeAMT: @unchecked Sendable {
     let start: MachinePower.Start =
       isOn("BIOSSetup")
       ? (isOn("UseSOL") ? .textSetup : .setup)
-      : state.bootSource?.contains("PXE") == true ? .network : .usual
+      : isOn("UseIDER") && settings.contains { $0 == ("IDERBootDevice", "1") }
+        ? .image
+        : state.bootSource?.contains("PXE") == true ? .network : .usual
     switch power {
     case "8": return .off
     case "12": return .shutDown
@@ -138,14 +147,16 @@ public final class FakeAMT: @unchecked Sendable {
     }
     state.bootSource = nil
     state.objects["AMT_BootSettingData"] = settings.map {
-      ["BIOSSetup", "UseSOL"].contains($0.0) ? ($0.0, "false") : $0
+      ["BIOSSetup", "UseSOL", "UseIDER"].contains($0.0) ? ($0.0, "false") : $0
     }
     return power == "2" ? .on(start) : .restart(start)
   }
 
-  private func dropScreens(abruptly: Bool = false) {
-    for screen in screens { abruptly ? screen.reset() : screen.close() }
-    screens = []
+  private func dropScreens(abruptly: Bool = false, everything: Bool = false) {
+    for screen in screens where everything || !screen.staysOpen {
+      abruptly ? screen.reset() : screen.close()
+    }
+    screens.removeAll { everything || !$0.staysOpen }
   }
 
   private func listen(on port: Int, _ accept: @escaping @Sendable (NWConnection) -> Void) throws
@@ -218,6 +229,14 @@ public final class FakeAMT: @unchecked Sendable {
     "CIM_ComputerSystem": [("ElementName", "Managed System"), ("Name", "Intel(r) AMT")],
     "AMT_GeneralSettings": [("HostName", "fake-server"), ("DigestRealm", realm)],
     "IPS_HostBasedSetupService": [("CurrentControlMode", "2")],
+    // Only MeshCommander reads these two, and it stops halfway without the first
+    "AMT_SetupAndConfigurationService": [
+      ("CreationClassName", "AMT_SetupAndConfigurationService"), ("ProvisioningMode", "1"),
+      ("ProvisioningState", "2"),
+    ],
+    "CIM_BootService": [
+      ("ElementName", "Intel(r) AMT Boot Service"), ("EnabledState", "32769"),
+    ],
     "IPS_OptInService": [("OptInRequired", "0"), ("OptInState", "0")],
     "AMT_RedirectionService": [
       ("ElementName", "Intel(r) AMT Redirection Service"), ("EnabledState", "32771"),
@@ -242,6 +261,7 @@ public final class FakeAMT: @unchecked Sendable {
     "AMT_BootCapabilities": [
       ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("ForceHardDriveBoot", "true"),
       ("ForceCDorDVDBoot", "false"), ("ForceWinREBoot", "true"), ("SOL", "true"),
+      ("IDER", "true"),
     ],
     "CIM_Chassis": [
       ("Manufacturer", "Fake Computers"), ("Model", "Fake 800 G9"), ("SerialNumber", "FAKE0001"),
@@ -269,7 +289,8 @@ public final class FakeAMT: @unchecked Sendable {
         "SettingData",
         "<b:Address>default</b:Address><b:ReferenceParameters><c:ResourceURI>"
           + "http://intel.com/wbem/wscim/1/amt-schema/1/AMT_SystemPowerScheme</c:ResourceURI>"
-          + "<c:SelectorSet><c:Selector Name=\"SchemeGUID\">\(id)</c:Selector></c:SelectorSet>"
+          + "<c:SelectorSet><c:Selector Name=\"InstanceID\">Intel(r) AMT: Power Scheme"
+          + "</c:Selector><c:Selector Name=\"SchemeGUID\">\(id)</c:Selector></c:SelectorSet>"
           + "</b:ReferenceParameters>"
       ),
     ]

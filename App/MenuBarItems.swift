@@ -22,7 +22,7 @@ struct MenuBarItems: View {
             }))
         Divider()
         if model.phase == .connected {
-          Button("Disconnect") { model.disconnect() }
+          Button("Disconnect") { model.disconnect() }.disabled(!model.canDisconnect)
         } else {
           Button("Connect") {
             if !model.canConnectUnattended { show(model) }

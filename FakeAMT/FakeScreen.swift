@@ -7,6 +7,7 @@ final class FakeScreen: @unchecked Sendable {
   private enum Stage {
     case start, query, name, answer, open, version, security, share, running
     case consoleSettings, consoleStart, console
+    case drive
   }
 
   private let connection: NWConnection
@@ -16,6 +17,8 @@ final class FakeScreen: @unchecked Sendable {
   private var nonce = "screen-nonce"
   private var square = (x: 0, y: 0)
   private var isConsole = false
+  private var isDrive = false
+  private var drive: FakeDrive?
   private var size = (width: 0, height: 0)
   private var bytesPerPixel = 2
   /// A new size, so everything counts as changed, whatever the viewer asks for
@@ -30,8 +33,16 @@ final class FakeScreen: @unchecked Sendable {
     self.amt = amt
   }
 
-  func close() { connection.cancel() }
-  func reset() { connection.forceCancel() }
+  func close() {
+    drive?.closed()
+    connection.cancel()
+  }
+  func reset() {
+    drive?.closed()
+    connection.forceCancel()
+  }
+  /// A drive stays when the computer restarts
+  var staysOpen: Bool { drive != nil }
 
   func receive() {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, end, error in
@@ -48,7 +59,12 @@ final class FakeScreen: @unchecked Sendable {
     case .start:
       guard buffer.count >= 8 else { return nil }
       isConsole = Array(buffer[4..<8]) == Array("SOL ".utf8)
-      let isBusy = amt.withState { $0.screenIsBusy }
+      isDrive = Array(buffer[4..<8]) == Array("IDER".utf8)
+      let isBusy = amt.withState {
+        guard isDrive else { return $0.screenIsBusy }
+        $0.driveIsBusy -= 1
+        return $0.driveIsBusy >= 0
+      }
       send([0x11, isBusy ? 2 : 0, 0, 0] + [0, 0, 0, 0, 0, 0, 0, 0, 2, 9, 9])
       stage = .query
       return 8
@@ -63,7 +79,12 @@ final class FakeScreen: @unchecked Sendable {
       guard buffer.count >= size else { return nil }
       if stage == .answer, isSignedIn(Array(buffer[9..<size])) {
         send([0x14, 0, 0, 0, 4, 0, 0, 0, 0])
-        stage = isConsole ? .consoleSettings : .open
+        stage = isConsole ? .consoleSettings : isDrive ? .drive : .open
+        if isDrive {
+          let drive = FakeDrive { [weak self] in self?.send($0) }
+          self.drive = drive
+          amt.withState { $0.drive = drive }
+        }
       } else {
         let data = [FakeAMT.realm, nonce, "auth"].flatMap {
           [UInt8($0.utf8.count)] + Array($0.utf8)
@@ -112,6 +133,7 @@ final class FakeScreen: @unchecked Sendable {
         sendText(Array("\u{1B}[32mfake\u{1B}[0m login: ".utf8))
       }
       return 14
+    case .drive: return drive?.receive(buffer) ?? fail()
     case .console:
       guard buffer.count >= 8 else { return nil }
       if buffer[0] == 0x2B { return 8 }

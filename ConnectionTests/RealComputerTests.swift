@@ -122,6 +122,42 @@ final class RealComputerTests: XCTestCase {
     try await wait("setup as text") { text.words.contains("Boot Manager") }
   }
 
+  /// From a disk image, which says something on the serial port once it runs
+  func testStartsFromADiskImage() async throws {
+    let environment = ProcessInfo.processInfo.environment
+    guard let path = environment["REAL_IMAGE"], let words = environment["REAL_IMAGE_TEXT"] else {
+      throw XCTSkip("Needs an image")
+    }
+    let client = try client()
+    try await client.perform(.forceOff)
+    try await wait("off") { try await client.status().power == .off }
+    let (events, continuation) = AsyncStream.makeStream(of: DriveConnection.Event.self)
+    let drive = DriveConnection(
+      image: try DiskImage(contentsOf: URL(filePath: path)), host: "127.0.0.1",
+      credentials: credentials
+    ) { continuation.yield($0) }
+    drive.start()
+    defer { drive.stop() }
+    var iterator = events.makeAsyncIterator()
+    guard case .connected = await iterator.next() else { return XCTFail("No drive") }
+    let text = Seen()
+    let console = ConsoleConnection(host: "127.0.0.1", credentials: credentials) { text.add($0) }
+    console.start()
+    defer { console.stop() }
+    try await client.perform(.onFrom(.image))
+    try await Task.sleep(for: .seconds(1))
+    // Turning on closed the console
+    let second = ConsoleConnection(host: "127.0.0.1", credentials: credentials) { text.add($0) }
+    second.start()
+    defer { second.stop() }
+    try await wait("the image to run", for: 40) { text.words.contains(words) }
+    let (screen, seen) = openScreen()
+    defer { screen.stop() }
+    try await wait("a picture") { seen.lit > 100 }
+    keep(seen, "from-image")
+    if case .read(let bytes) = await iterator.next() { print("Read \(bytes) bytes") }
+  }
+
   /// With OpenWrt on its disk: a login on the serial port, the same system on the screen, and
   /// turning itself off
   func testOpenWrt() async throws {

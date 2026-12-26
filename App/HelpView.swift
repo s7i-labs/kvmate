@@ -80,8 +80,16 @@ struct HelpView: View {
       "Power",
       "Shut Down and Restart ask the system to stop properly. They appear when AMT offers them. "
         + "The Force actions cut the computer off at once, and unsaved work is lost. Start Once "
-        + "From starts it from the network, a disk or Windows Recovery a single time, if AMT offers "
-        + "that. Wake appears while the computer is asleep."
+        + "From starts it from the network, a disk, Windows Recovery or a disk image a single time, if "
+        + "AMT offers that. Wake appears while the computer is asleep."
+    ),
+    (
+      "Start from a disk image",
+      "In the Power menu, choose Start Once From, then Disk Image on This Mac, and an .iso file, such as "
+        + "an installer or a rescue system. The computer uses it as a CD drive and can't change it. "
+        + "It's read over the network and AMT is slow at this, so small images work best, such as "
+        + "an installer that downloads the rest itself. Keep KVMate open and this Mac awake until "
+        + "it's done. If it doesn't start, Secure Boot may be refusing it."
     ),
     (
       "When the remote screen closes by itself",

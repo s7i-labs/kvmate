@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="360" viewBox="0 0 560 360" font-family="ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" fill="#F5F5F7">
+<!-- Alpine Linux starting from its image on a real HP with AMT 16, some lines left out. The bar below is App/DriveBar.swift -->
+<rect width="560" height="360" fill="#161618"/>
+<text x="32" y="56"><tspan fill="#7EE787">OpenRC</tspan> is starting up <tspan fill="#8AB4FF">Linux (x86_64)</tspan></text>
+<g><text x="32" y="98"><tspan fill="#7EE787">*</tspan> Mounting /run ...</text><text x="32" y="126"><tspan fill="#7EE787">*</tspan> Caching service dependencies ...</text><text x="32" y="154"><tspan fill="#7EE787">*</tspan> Remounting devtmpfs on /dev ...</text><text x="32" y="182"><tspan fill="#7EE787">*</tspan> Mounting /dev/mqueue ...</text></g>
+<g text-anchor="end"><text x="528" y="98">[ <tspan fill="#7EE787">ok</tspan> ]</text><text x="528" y="126">[ <tspan fill="#7EE787">ok</tspan> ]</text><text x="528" y="154">[ <tspan fill="#7EE787">ok</tspan> ]</text><text x="528" y="182">[ <tspan fill="#7EE787">ok</tspan> ]</text></g>
+<text x="32" y="210"><tspan fill="#7EE787">*</tspan> Mounting modloop ...</text>
+<rect y="266" width="560" height="94" fill="#2F2F33"/>
+<g font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18">
+<circle cx="50" cy="313" r="17" fill="none" stroke="#F5F5F7" stroke-width="2.2"/><circle cx="50" cy="313" r="5" fill="none" stroke="#F5F5F7" stroke-width="2.2"/>
+<text x="84" y="307" font-weight="600">alpine-standard-x86_64.iso</text>
+<text x="84" y="333" font-size="17" fill="#BDBDC3">46 MB read, 434 kB a second</text>
+<rect x="444" y="292" width="84" height="42" rx="21" fill="#4A4A4F"/><text x="486" y="319" text-anchor="middle">Eject…</text>
+</g>
+</svg>

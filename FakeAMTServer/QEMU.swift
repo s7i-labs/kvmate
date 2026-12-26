@@ -9,6 +9,8 @@ final class QEMU: Machine, @unchecked Sendable {
     var disk: String?
     var disc: String?
     var size = (width: 1280, height: 800)
+    /// The drive that the app offers
+    var drive: @Sendable () -> FakeDrive? = { nil }
   }
 
   struct Problem: LocalizedError {
@@ -29,6 +31,7 @@ final class QEMU: Machine, @unchecked Sendable {
   private var display: DisplayClient?
   private var serial: SocketClient?
   private var control: SocketClient?
+  private var disc: BlockServer?
   private var nextStart: MachinePower.Start?
 
   private let lock = NSLock()
@@ -85,6 +88,14 @@ final class QEMU: Machine, @unchecked Sendable {
   private func launch(_ start: MachinePower.Start) {
     let sockets = ["display", "serial", "control"].map { folder.appending(path: $0).path }
     for socket in sockets { try? FileManager.default.removeItem(atPath: socket) }
+    disc?.stop()
+    disc = nil
+    if start == .image, let drive = options.drive(), let size = drive.size() {
+      print("Starting from a disk image of \(size) bytes")
+      disc = try? BlockServer(path: folder.appending(path: "image").path, size: size) {
+        drive.read(at: $0, count: $1)
+      }
+    }
     let new = Process()
     new.executableURL = program
     new.currentDirectoryURL = folder
@@ -130,6 +141,14 @@ final class QEMU: Machine, @unchecked Sendable {
     // QEMU reads a doubled comma as one
     func file(_ path: String) -> String {
       URL(filePath: path).standardizedFileURL.path.replacing(",", with: ",,")
+    }
+    // Without a drive, it starts as usual
+    if start == .image, disc != nil {
+      // Read over AMT's drive as QEMU asks for it
+      arguments += [
+        "-drive", "if=none,id=image,media=cdrom,readonly=on,format=raw,file=nbd:unix:image",
+        "-device", "usb-storage,drive=image,bootindex=0",
+      ]
     }
     if let disc = options.disc {
       arguments += [

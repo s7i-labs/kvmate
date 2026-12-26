@@ -76,7 +76,7 @@ final class WatchTests: XCTestCase {
     let actions: [PowerAction] = [
       .on, .shutDown, .restart, .forceOff, .forceRestart, .onIntoSetup, .restartIntoSetup,
       .onIntoTextSetup, .restartIntoTextSetup, .onFrom(.disk), .restartFrom(.network),
-      .restartFrom(.recovery),
+      .restartFrom(.recovery), .restartFrom(.image),
     ]
     for action in actions { XCTAssertTrue(action.question(about: "“nas”").contains("“nas”")) }
   }

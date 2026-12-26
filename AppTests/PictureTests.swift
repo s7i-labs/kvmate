@@ -51,6 +51,17 @@ final class PictureTests: XCTestCase {
     try await draw(OverviewView(model: model).frame(width: 540, height: 460), "3-overview")
     try await draw(AMTView(model: model).frame(width: 540, height: 640), "3b-amt")
     try await drawWindow(library, "3c-window", width: 760)
+    let image = try DiskImage(contentsOf: try makeImage(name: "rescue-system-13.2-amd64.iso"))
+    await model.perform(.restartFrom(.image), from: image)
+    try await wait { model.drive.phase == .inserted }
+    try await draw(OverviewView(model: model).frame(width: 540, height: 460), "3e-disk-image")
+    // Without the wait after a restart
+    amt.disconnectScreens()
+    try await draw(
+      ScreenWindow(model: model, screen: model.screen).frame(width: 760, height: 480),
+      "3f-screen-with-disk-image"
+    ) { model.screen.phase == .live && model.screen.image != nil }
+    model.drive.eject()
     model.tab = .logs
     model.log = .security
     await model.loadDetails()

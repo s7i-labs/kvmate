@@ -4,12 +4,13 @@
 /// Ported from amt-redir-ws-0.1.0.js in MeshCentral (see NOTICE).
 struct RedirectionHandshake {
   enum Service {
-    case screen, serial
+    case screen, serial, drive
 
     var start: [UInt8] {
       switch self {
       case .screen: [0x10, 0x01, 0x00, 0x00] + Array("KVMR".utf8)
       case .serial: [0x10, 0x00, 0x00, 0x00] + Array("SOL ".utf8)
+      case .drive: [0x10, 0x00, 0x00, 0x00] + Array("IDER".utf8)
       }
     }
   }
@@ -106,6 +107,7 @@ struct RedirectionHandshake {
       switch service {
       case .screen: return [.send([0x40, 0, 0, 0, 0, 0, 0, 0])]
       case .serial: return [.send(Self.serialSettings)]
+      case .drive: return [.finished(rest: [])]
       }
     }
     // A second challenge means that the answer to the first was wrong

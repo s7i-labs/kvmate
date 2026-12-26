@@ -15,6 +15,7 @@ public enum AMTError: Error, Equatable, LocalizedError {
   /// Someone else has the remote screen open, or AMT hasn't closed the last session yet
   case busy
   case redirectionRefused(Int)
+  case driveRefused(Int)
   case connectionLost(String)
   /// AMT closed the session before it sent a picture of this size
   case screenTooLarge(width: Int, height: Int)
@@ -40,6 +41,8 @@ public enum AMTError: Error, Equatable, LocalizedError {
         + "nothing was sent."
     case .busy: "AMT is busy with another remote session."
     case .redirectionRefused(let code): "AMT refused the remote screen (code \(code))."
+    case .driveRefused(let code):
+      "AMT didn't connect the disk image as a drive (code \(code))."
     case .connectionLost(let reason): "The connection was lost: \(reason)"
     case .screenTooLarge(let width, let height):
       "The computer's screen is \(width) × \(height), which seems to be too large for its version "

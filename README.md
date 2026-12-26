@@ -22,6 +22,8 @@ KVMate wouldn't exist without these projects, all under the Apache License 2.0:
   Swift after theirs.
 - **[QuMesh](https://github.com/benmcollins/QuMesh)**, by Ben Collins: a native console for macOS, Windows and Linux.
   Several features and fixes here follow its ideas.
+- **[OpenLAMT](https://github.com/Srv-02/OpenLAMT)**, by Michael Mayer: an AMT app for macOS, Windows and Linux. Its
+  careful measurements showed how to offer a disk image as a CD drive.
 
 If you need Windows or Linux, look at those. [NOTICE](NOTICE) has the details.
 

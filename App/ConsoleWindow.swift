@@ -28,6 +28,7 @@ struct ConsoleWindow: View {
           open: model.openConsole)
       }
       .overlay { if console.phase == .live, console.isSilent { silence } }
+      .driveBar(model)
       .toolbar { toolbar }
       .navigationTitle("\(model.title) – Text Console")
       .navigationSubtitle(subtitle)

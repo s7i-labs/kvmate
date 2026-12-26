@@ -58,6 +58,12 @@ public protocol RemoteScreen: AnyObject, Sendable {
   func movePointer(x: Int, y: Int, buttons: UInt8)
 }
 
+/// A disk image as a drive of the computer. `DriveConnection` is the real one.
+public protocol RemoteDrive: AnyObject, Sendable {
+  func start()
+  func stop()
+}
+
 /// A connection to a text console. `ConsoleConnection` is the real one.
 public protocol RemoteConsole: AnyObject, Sendable {
   func start()

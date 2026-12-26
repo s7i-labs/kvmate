@@ -72,6 +72,7 @@ final class ComputerModel: Identifiable {
 
   let screen = ScreenModel()
   let console = ConsoleModel()
+  let drive = DriveModel()
   let passwords: any PasswordStore
   private let ports: AMTPorts
   /// Called with the computer as it was, after it changed
@@ -130,6 +131,9 @@ final class ComputerModel: Identifiable {
 
   /// Only a password is missing
   var needsPassword: Bool { !computer.isDemo && !passwordIsSaved }
+
+  /// Not while the computer reads from a disk image here, which would be gone at once
+  var canDisconnect: Bool { !drive.isInUse }
 
   // MARK: Do Not Disturb
 
@@ -296,6 +300,8 @@ final class ComputerModel: Identifiable {
     assistantIsLooking = false
     screen.stop()
     console.stop()
+    drive.eject()
+    drive.problem = nil
     consent = nil
     answersWhenOff = nil
     timesTaken = 0
@@ -390,6 +396,37 @@ final class ComputerModel: Identifiable {
 
   func perform(_ action: PowerAction) async {
     await change { try await $0.perform(action) }
+  }
+
+  /// Starts it from a disk image, once the computer has it as a drive
+  func perform(_ action: PowerAction, from image: DiskImage) async {
+    guard let credentials else { return }
+    let (host, security, ports, isDemo) = (host, security, ports, computer.isDemo)
+    if status.consentRequiredForAll, screen.phase != .live {
+      problem =
+        "This computer wants a code from its own display first. Open its remote screen and enter "
+        + "the code, then start from the disk image."
+      return
+    }
+    await change { [status, drive] client in
+      if status.redirectionPort != true { try await client.setFeature(.port, isOn: true) }
+      if status.storageRedirection != true { try await client.setFeature(.storage, isOn: true) }
+      do {
+        try await drive.insert(image) { onEvent in
+          if isDemo { return DemoDrive(image: image, onEvent: onEvent) }
+          return DriveConnection(
+            image: image, host: host,
+            port: security.isEncrypted ? ports.secureScreen : ports.screen,
+            credentials: credentials, security: security, onEvent: onEvent)
+        }
+      } catch is CancellationError { return }
+      // Ejected as soon as it was there
+      guard drive.isInUse else { return }
+      do { try await client.perform(action) } catch {
+        drive.eject()
+        throw error
+      }
+    }
   }
 
   func enableRemoteScreen() async {
@@ -535,7 +572,7 @@ final class ComputerModel: Identifiable {
     }
   }
 
-  var isOnScreen: Bool { !openWindows.isEmpty || assistantIsLooking }
+  var isOnScreen: Bool { !openWindows.isEmpty || assistantIsLooking || drive.isInUse }
 
   func windowClosed(_ purpose: SessionPurpose) {
     openWindows.remove(purpose)

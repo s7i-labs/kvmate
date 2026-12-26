@@ -74,6 +74,8 @@ public enum BootDevice: CaseIterable, Sendable {
   case network, disk, disc
   /// Windows' own repair tools, on the computer's disk
   case recovery
+  /// On this Mac. A `DriveConnection` has to be open.
+  case image
 
   /// What AMT_BootCapabilities calls it
   var capability: String {
@@ -82,16 +84,18 @@ public enum BootDevice: CaseIterable, Sendable {
     case .disk: "ForceHardDriveBoot"
     case .disc: "ForceCDorDVDBoot"
     case .recovery: "ForceWinREBoot"
+    case .image: "IDER"
     }
   }
 
-  /// The InstanceID of its CIM_BootSourceSetting. Nil when each computer has its own.
+  /// The InstanceID of its CIM_BootSourceSetting. Nil when each computer has its own, or it's
+  /// chosen in another way.
   var source: String? {
     switch self {
     case .network: "Intel(r) AMT: Force PXE Boot"
     case .disk: "Intel(r) AMT: Force Hard-drive Boot"
     case .disc: "Intel(r) AMT: Force CD/DVD Boot"
-    case .recovery: nil
+    case .recovery, .image: nil
     }
   }
 }

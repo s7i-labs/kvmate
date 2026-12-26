@@ -38,6 +38,7 @@ if arguments.contains("--computer") {
     }
   }
   var options = QEMU.Options(disk: value("--disk"), disc: value("--disc"))
+  options.drive = { amt.withState { $0.drive } }
   if value("--size") != nil { options.size = amt.withState { $0.screenSize } }
   do {
     let new = try QEMU(
@@ -49,7 +50,7 @@ if arguments.contains("--computer") {
       // It has one display, and nothing for Windows to repair
       $0.objects["IPS_ScreenSettingData"] = [("IsActive", "true")]
       $0.objects["AMT_BootCapabilities"] = [
-        ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("SOL", "true"),
+        ("BIOSSetup", "true"), ("ForcePXEBoot", "true"), ("SOL", "true"), ("IDER", "true"),
       ]
     }
     new.perform(.on(.usual))
