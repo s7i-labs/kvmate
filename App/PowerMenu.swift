@@ -137,7 +137,8 @@ private struct PowerConfirmation: ViewModifier {
     guard let image else { return "" }
     var notes = [
       "It reads “\(image.name)” over the network while it runs, so keep KVMate open and this Mac "
-        + "awake until it's done."
+        + "awake until it's done. AMT reads slowly, about 25 MB a minute on one computer we tried, so "
+        + "a large system may take a long time to start."
     ]
     if !image.startsComputers {
       notes.append("This image doesn't say that it can start a computer, so it may not work.")
