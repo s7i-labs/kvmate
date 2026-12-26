@@ -121,7 +121,7 @@ final class LibraryTests: XCTestCase {
     try await wait { demo.phase == .connected }
     demo.openScreen()
     try await wait { demo.screen.image != nil }
-    demo.screen.type("hello\n")
+    demo.screen.type("hello\n", as: .us)
 
     await demo.perform(.shutDown)
     XCTAssertEqual(demo.status.power, .off)

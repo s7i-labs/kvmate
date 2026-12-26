@@ -42,7 +42,6 @@ final class StorePictureTests: XCTestCase {
     func stop() {}
     func send(key: UInt32, down: Bool) {}
     func press(_ keys: [UInt32]) {}
-    func type(_ keys: [UInt32]) {}
     func movePointer(x: Int, y: Int, buttons: UInt8) {}
   }
 

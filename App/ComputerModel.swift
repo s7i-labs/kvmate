@@ -142,6 +142,12 @@ final class ComputerModel: Identifiable {
     }
   }
 
+  /// The keyboard that the computer thinks it has
+  var layout: KeyboardLayout {
+    get { computer.layout.flatMap(KeyboardLayout.init) ?? .us }
+    set { save { $0.layout = newValue.rawValue } }
+  }
+
   // MARK: What is saved
 
   private var address: String { host.trimmingCharacters(in: .whitespaces) }

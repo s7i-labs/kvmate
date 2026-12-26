@@ -8,6 +8,7 @@ struct ScreenWindow: View {
   @Bindable var screen: ScreenModel
   @State private var asking: PowerAction?
   @Environment(\.dismiss) private var dismiss
+  @Environment(Library.self) private var library: Library?
 
   var body: some View {
     ScreenView(screen: screen)
@@ -24,7 +25,9 @@ struct ScreenWindow: View {
       }
       .overlay { if let still = screen.still { StillText(screen: screen, picture: still) } }
       .overlay(alignment: .bottom) {
-        if let damage = screen.damage {
+        if let typing = screen.typing, typing.isLong {
+          TypingBar(typing: typing, stop: screen.stopTyping).padding()
+        } else if let damage = screen.damage {
           HStack {
             Text("Part of the picture is missing: \(damage)").textSelection(.enabled)
             Button("Close", systemImage: "xmark") { screen.damage = nil }
@@ -45,7 +48,10 @@ struct ScreenWindow: View {
       .focusedSceneValue(\.asking, $asking)
       .focusedSceneValue(\.screen, screen)
       .sheet(isPresented: isSet($screen.textToType)) {
-        TypeTextSheet(screen: screen, text: screen.textToType ?? "")
+        TypeTextSheet(model: model, screen: screen, text: screen.textToType ?? "")
+      }
+      .sheet(isPresented: $screen.isEditingKeys) {
+        if let library { OwnKeysSheet(keys: library.ownKeys) }
       }
       .consentSheet(model, for: .screen) { dismiss() }
       .fileExporter(
@@ -80,7 +86,7 @@ struct ScreenWindow: View {
       ViewOnlyToggle(screen: screen)
         .help("Watch without sending the keyboard or the mouse")
       Menu("Keys", systemImage: "keyboard") {
-        KeyItems(screen: screen)
+        KeyItems(model: model, screen: screen, ownKeys: library?.ownKeys)
       }
       .help("Send a key that a Mac keyboard lacks or uses itself, or type text")
       .disabled(!screen.acceptsInput)

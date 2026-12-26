@@ -83,19 +83,6 @@ public final class ScreenConnection: RemoteScreen, @unchecked Sendable {
     }
   }
 
-  /// Presses keys one after another, slowly enough for AMT. Stops when the session does.
-  public func type(_ keys: [UInt32]) {
-    queue.async { [self] in typeNext(keys[...]) }
-  }
-
-  private func typeNext(_ keys: ArraySlice<UInt32>) {
-    guard isReady, let key = keys.first else { return }
-    send(ScreenSession.key(key, down: true) + ScreenSession.key(key, down: false))
-    queue.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
-      self?.typeNext(keys.dropFirst())
-    }
-  }
-
   /// Buttons: 1 left, 2 middle, 4 right, 8 and 16 the wheel. Clicks go out at once, and
   /// plain movement at most 50 times a second, since AMT is slow.
   public func movePointer(x: Int, y: Int, buttons: UInt8) {

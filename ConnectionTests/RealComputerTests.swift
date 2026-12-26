@@ -162,7 +162,12 @@ final class RealComputerTests: XCTestCase {
     // The keyboard goes to the screen's own login
     screen.press([Key.enter])
     try await Task.sleep(for: .seconds(2))
-    screen.type("uname -a; echo \"Typed_OK\" > /tmp/from-screen\n".compactMap(Key.typing))
+    for character in "uname -a; echo \"Typed_OK\" > /tmp/from-screen\n" {
+      for stroke in try XCTUnwrap(KeyboardLayout.us.strokes(for: character)) {
+        screen.press(stroke.keys)
+        try await Task.sleep(for: stroke.pause)
+      }
+    }
     try await Task.sleep(for: .seconds(2))
     keep(seen, "openwrt")
     console.send(Array("cat /tmp/from-screen\r".utf8))

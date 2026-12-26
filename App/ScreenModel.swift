@@ -12,7 +12,7 @@ final class ScreenModel {
   private(set) var frame: Framebuffer?
   /// AMT may be asking which display to show
   var showsDisplayHint = false
-  var isViewOnly = false
+  var isViewOnly = false { didSet { if isViewOnly { stopTyping() } } }
   /// What couldn't be read, when part of the picture is missing
   var damage: String?
   /// The last picture, kept in memory only, to show in the main window
@@ -20,7 +20,7 @@ final class ScreenModel {
   /// Nothing but black for a while, which often means that no display is connected
   var showsBlackHint = false
   /// Stands still so that its text can be selected. Nothing is sent meanwhile.
-  var still: CGImage?
+  var still: CGImage? { didSet { if still != nil { stopTyping() } } }
 
   struct Seen {
     let image: CGImage
@@ -28,8 +28,21 @@ final class ScreenModel {
     let isBlack: Bool
   }
 
+  /// Keys on their way, one after another
+  struct Typing: Equatable {
+    var done = 0
+    let total: Int
+    /// Short ones are over before anyone could stop them
+    let isLong: Bool
+  }
+
+  private(set) var typing: Typing?
+  private var typist: Task<Void, Never>?
+
   /// Text waiting for the person to agree that it's typed
   var textToType: String?
+  /// The person's own key sequences are being edited
+  var isEditingKeys = false
   /// A picture waiting for a place to be saved
   var pictureToSave: Picture?
   /// Where the screen is drawn
@@ -57,7 +70,8 @@ final class ScreenModel {
   private var isBlack = false
   private var staysBlack: Task<Void, Never>?
 
-  var acceptsInput: Bool { phase == .live && !isViewOnly && still == nil }
+  /// The person's own keys wait while others are being typed, so that they don't get mixed
+  var acceptsInput: Bool { phase == .live && !isViewOnly && still == nil && typing == nil }
 
   /// - Parameter needsConsent: every session needs a new code from the computer
   func start(
@@ -73,6 +87,7 @@ final class ScreenModel {
 
   func stop() {
     remember()
+    stopTyping()
     noticeBlack(false)
     still = nil
     retry?.cancel()
@@ -143,6 +158,7 @@ final class ScreenModel {
       damage = what
     case .closed(let error):
       let wasLive = phase == .live
+      stopTyping()
       connection = nil
       showsDisplayHint = false
       noticeBlack(false)
@@ -196,10 +212,32 @@ final class ScreenModel {
     connection?.send(key: key, down: down)
   }
 
-  func type(_ text: String) {
-    guard acceptsInput else { return }
-    lastUse = .now
-    connection?.type(text.compactMap(Key.typing))
+  /// Leaves out what the keyboard can't type
+  func type(_ text: String, as layout: KeyboardLayout) {
+    type(text.compactMap(layout.strokes).flatMap(\.self))
+  }
+
+  /// Presses one after another. It ends early when stopped or when the connection closes, and
+  /// doesn't go on after that: the rest could land anywhere.
+  func type(_ strokes: [Stroke]) {
+    guard acceptsInput, !strokes.isEmpty else { return }
+    let length = strokes.reduce(.zero) { $0 + $1.pause }
+    typing = Typing(total: strokes.count, isLong: length > .seconds(1))
+    typist = Task {
+      for stroke in strokes {
+        lastUse = .now
+        connection?.press(stroke.keys)
+        do { try await Task.sleep(for: stroke.pause) } catch { return }
+        typing?.done += 1
+      }
+      typing = nil
+    }
+  }
+
+  func stopTyping() {
+    typist?.cancel()
+    typist = nil
+    typing = nil
   }
 
   func movePointer(x: Int, y: Int, buttons: UInt8) {

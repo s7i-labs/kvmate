@@ -113,7 +113,21 @@ final class PictureTests: XCTestCase {
         .frame(width: 900, height: 520), "22-not-connected")
 
     try await drawConsole(model)
-    try await draw(TypeTextSheet(screen: model.screen, text: "ls -l\ncafé"), "5-type")
+    try await draw(TypeTextSheet(model: model, screen: model.screen, text: "ls -l\ncafé"), "5-type")
+    settings.set(true, forKey: TypeTextSheet.hides)
+    model.layout = .german
+    try await draw(
+      TypeTextSheet(model: model, screen: model.screen, text: "secret", settings: settings),
+      "5-type-hidden")
+    try await draw(OwnKeysSheet(keys: library.ownKeys), "26-no-own-keys")
+    library.ownKeys.all = [
+      KeySequence(name: "Open BIOS setup", steps: [.init(key: "f10", times: 20, pause: 0.5)]),
+      KeySequence(steps: [.init(key: "f2", control: true, alt: true)]),
+    ]
+    try await draw(OwnKeysSheet(keys: library.ownKeys), "25-own-keys")
+    try await draw(
+      TypingBar(typing: .init(done: 340, total: 1000, isLong: true), stop: {}).padding(),
+      "27-typing")
     try await draw(ConsentSheet(model: model) {}, "6-consent")
     try await draw(HelpView().frame(width: 560, height: 700), "7-help")
     let server = AssistantServer(

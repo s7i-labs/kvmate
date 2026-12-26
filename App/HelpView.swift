@@ -57,8 +57,14 @@ struct HelpView: View {
     (
       "Typing",
       "Click the remote screen and type. Shortcuts with Command stay on this Mac. The Keys menu "
-        + "has the others, such as Ctrl-Alt-Del. Paste shows you the text and then types it, as "
-        + "on a US keyboard."
+        + "has the others, such as Ctrl-Alt-Del. Paste shows you the text and then types it. "
+        + "Choose the remote computer's keyboard layout there, or some characters come out wrong. "
+        + "While a long text is typed, Stop or Esc ends it."
+    ),
+    (
+      "Your own keys",
+      "Add Your Own Keys, at the end of the Keys menu, saves keys under a name. One press can send "
+        + "several, or one many times, such as F10 while a computer starts."
     ),
     (
       "More than one display",

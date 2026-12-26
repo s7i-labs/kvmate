@@ -114,8 +114,10 @@ private struct ComputerItems: View {
     if let screen {
       ViewOnlyToggle(screen: screen).keyboardShortcut("l")
       SelectTextToggle(screen: screen).keyboardShortcut("t")
-      Menu("Send Keys", systemImage: "keyboard") { KeyItems(screen: screen) }.disabled(
-        !screen.acceptsInput)
+      Menu("Send Keys", systemImage: "keyboard") {
+        if let model { KeyItems(model: model, screen: screen, ownKeys: library.ownKeys) }
+      }
+      .disabled(!screen.acceptsInput)
     } else {
       Menu("Send Keys", systemImage: "keyboard") {}.disabled(true)
     }
@@ -187,7 +189,9 @@ struct SelectTextToggle: View {
 
 /// Keys that a Mac keyboard lacks, or that the Mac uses itself
 struct KeyItems: View {
+  let model: ComputerModel
   let screen: ScreenModel
+  let ownKeys: OwnKeys?
 
   var body: some View {
     Button("Type Text…") { screen.textToType = "" }
@@ -211,6 +215,15 @@ struct KeyItems: View {
       Button("Windows-R (Run)") { screen.press(Key.windows, UInt32(UInt8(ascii: "r"))) }
       Button("Alt-Tab") { screen.press(Key.alt, Key.tab) }
       Button("Alt-F4") { screen.press(Key.alt, Key.function(4)) }
+    }
+    if let ownKeys {
+      Divider()
+      ForEach(ownKeys.all) { sequence in
+        Button(sequence.title) { screen.type(sequence.strokes(model.layout)) }
+      }
+      Button(ownKeys.all.isEmpty ? "Add Your Own Keys…" : "Edit Your Own Keys…") {
+        screen.isEditingKeys = true
+      }
     }
   }
 }

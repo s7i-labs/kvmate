@@ -14,6 +14,8 @@ struct Computer: Codable, Equatable, Identifiable {
   var trust: String?
   /// The app leaves the computer alone. Optional, since earlier versions didn't save it.
   var doNotDisturb: Bool?
+  /// A `KeyboardLayout`, as text so that an unknown one doesn't make the list unreadable
+  var layout: String?
 
   var isSaved: Bool { !host.isEmpty && !isDemo }
   var isDemo: Bool { id == Self.demoID }

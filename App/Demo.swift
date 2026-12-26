@@ -294,7 +294,6 @@ final class DemoScreen: RemoteScreen, DemoSession, @unchecked Sendable {
   }
 
   func press(_ keys: [UInt32]) { for key in keys { send(key: key, down: true) } }
-  func type(_ keys: [UInt32]) { press(keys) }
   func movePointer(x: Int, y: Int, buttons: UInt8) {}
 
   private func draw() {

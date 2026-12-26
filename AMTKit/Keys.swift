@@ -21,18 +21,6 @@ public enum Key {
 
   public static func function(_ number: Int) -> UInt32 { 0xFFBD + UInt32(number) }
 
-  /// The key that types a character, or nil when a US keyboard has none. AMT presses Shift
-  /// itself.
-  public static func typing(_ character: Character) -> UInt32? {
-    switch character {
-    case "\n", "\r\n", "\r": return enter
-    case "\t": return tab
-    default:
-      guard let value = character.asciiValue, (0x20...0x7E).contains(value) else { return nil }
-      return UInt32(value)
-    }
-  }
-
   /// The key for a Mac virtual key code, or nil when there's no such key on a PC
   /// - Parameter isEuropean: an ISO keyboard, where the Mac swaps the codes of two keys
   public static func from(macKeyCode code: UInt16, shift: Bool, isEuropean: Bool = false)
