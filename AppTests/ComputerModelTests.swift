@@ -284,6 +284,89 @@ final class ComputerModelTests: XCTestCase {
     XCTAssertNil(model.problem)
   }
 
+  // MARK: Disk images
+
+  func testStartsFromADiskImage() async throws {
+    let model = try await connected()
+    amt.withState {
+      $0.objects["AMT_RedirectionService"] = [
+        ("EnabledState", "32770"), ("ListenerEnabled", "true"),
+      ]
+      // AMT hasn't noticed yet that the last drive ended
+      $0.driveIsBusy = 2
+    }
+    await model.refresh()
+    XCTAssertEqual(model.status.storageRedirection, false)
+    model.drive.pause = .milliseconds(10)
+    let image = try DiskImage(contentsOf: try makeImage(name: "rescue.iso"))
+    await model.perform(.restartFrom(.image), from: image)
+    XCTAssertNil(model.problem)
+    XCTAssertEqual(model.drive.phase, .inserted)
+    XCTAssertEqual(model.drive.name, "rescue.iso")
+    XCTAssertEqual(model.status.storageRedirection, true)
+    XCTAssertEqual(model.status.serialOverLAN, true, "Changed another feature")
+    XCTAssertEqual(amt.withState { $0.calls.last }, "power 10")
+    XCTAssertFalse(model.canDisconnect)
+
+    let drive = try XCTUnwrap(amt.withState { $0.drive })
+    let size = await Task.detached { drive.size() }.value
+    XCTAssertEqual(size, 40 * 2048)
+    let block = await Task.detached { drive.read(at: 5 * 2048, count: 1) }.value
+    XCTAssertEqual(block, [5])
+    try await wait("the progress") { model.drive.bytesRead == 2048 }
+
+    model.drive.eject()
+    XCTAssertTrue(model.canDisconnect)
+    let after = await Task.detached { drive.command([0]) }.value
+    XCTAssertNil(after, "The computer still has it")
+  }
+
+  func testADriveThatAMTCloses() async throws {
+    let model = try await connected()
+    await model.perform(
+      .restartFrom(.image), from: try DiskImage(contentsOf: try makeImage()))
+    XCTAssertEqual(model.drive.phase, .inserted)
+    amt.dropDrive()
+    try await wait("the reason") { model.drive.problem != nil }
+    XCTAssertEqual(model.drive.phase, .empty)
+    model.disconnect()
+    XCTAssertNil(model.drive.problem)
+  }
+
+  func testNothingRestartsWithoutTheDrive() async throws {
+    let model = try await connected()
+    amt.withState { $0.driveIsBusy = 100 }
+    model.drive.pause = .milliseconds(1)
+    let image = try DiskImage(contentsOf: try makeImage())
+    await model.perform(.restartFrom(.image), from: image)
+    XCTAssertNotNil(model.problem)
+    XCTAssertEqual(model.drive.phase, .empty)
+    XCTAssertFalse(amt.withState { $0.calls }.contains { $0.hasPrefix("power") })
+  }
+
+  func testARefusedRestartEjects() async throws {
+    let model = try await connected()
+    amt.withState { $0.failures["RequestPowerStateChange"] = 1 }
+    let image = try DiskImage(contentsOf: try makeImage())
+    await model.perform(.restartFrom(.image), from: image)
+    XCTAssertNotNil(model.problem)
+    XCTAssertEqual(model.drive.phase, .empty)
+  }
+
+  func testCancelWhileItConnects() async throws {
+    let model = try await connected()
+    amt.withState { $0.driveIsBusy = 100 }
+    model.drive.pause = .milliseconds(200)
+    let image = try DiskImage(contentsOf: try makeImage())
+    let start = Task { await model.perform(.restartFrom(.image), from: image) }
+    try await wait("the start") { model.drive.phase == .inserting }
+    model.drive.eject()
+    await start.value
+    XCTAssertNil(model.problem)
+    XCTAssertEqual(model.drive.phase, .empty)
+    XCTAssertFalse(amt.withState { $0.calls }.contains { $0.hasPrefix("power") })
+  }
+
   func testScreenOpensAgainAfterReconnecting() async throws {
     let model = try await connected()
     model.openScreen()

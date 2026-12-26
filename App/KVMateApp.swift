@@ -13,6 +13,7 @@ struct KVMateApp: App {
     let library = Library()
     _library = State(initialValue: library)
     notifier = Notifier(library: library)
+    AppDelegate.library = library
     AppDependencyManager.shared.add(dependency: library)
     KVMateShortcuts.updateAppShortcutParameters()
     if UserDefaults.standard.bool(forKey: SettingsView.connectsAtLaunch) { library.connectAll() }
@@ -69,4 +70,21 @@ struct KVMateApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
   /// A remote screen stays open when the list of computers is closed
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+  @MainActor static weak var library: Library?
+
+  /// A computer may be installing from a disk image here
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let model = Self.library?.computers.first(where: \.drive.isInUse) else {
+      return .terminateNow
+    }
+    let alert = NSAlert()
+    alert.messageText = "Quit KVMate while “\(model.title)” uses “\(model.drive.name)”?"
+    alert.informativeText =
+      "The computer loses the disk image at once. If it's still being read, such as during an "
+      + "installation, that fails."
+    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: "Quit").hasDestructiveAction = true
+    return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+  }
 }

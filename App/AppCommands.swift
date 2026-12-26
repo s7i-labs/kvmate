@@ -94,7 +94,9 @@ private struct ComputerItems: View {
 
   var body: some View {
     if let model, model.phase == .connected {
-      Button("Disconnect", systemImage: "xmark.circle") { model.disconnect() }.keyboardShortcut("k")
+      Button("Disconnect", systemImage: "xmark.circle") { model.disconnect() }
+        .keyboardShortcut("k")
+        .disabled(!model.canDisconnect)
     } else {
       Button("Connect", systemImage: "bolt.horizontal") { model?.connect() }
         .keyboardShortcut("k")

@@ -103,6 +103,15 @@ final class RedirectionLink: @unchecked Sendable {
     connection.send(content: Data(bytes), completion: .idempotent)
   }
 
+  /// Calls back once the network has taken it, unless the connection ended
+  func send(_ bytes: [UInt8], then: @escaping @Sendable () -> Void) {
+    connection.send(
+      content: Data(bytes),
+      completion: .contentProcessed { [weak self] error in
+        if error == nil, self?.isClosed == false { then() }
+      })
+  }
+
   /// Replaces the one before it
   func setTimer(
     after seconds: Double, repeating: Bool = false, _ action: @escaping () -> Void

@@ -67,8 +67,10 @@ struct MainView: View {
     ) { model in
       Button("Remove", role: .destructive) { library.remove(model) }
       Button("Cancel", role: .cancel) {}
-    } message: { _ in
-      Text("This Mac forgets its address, password and certificate. The computer isn't changed.")
+    } message: { model in
+      Text(
+        "This Mac forgets its address, password and certificate. The computer isn't changed."
+          + (model.canDisconnect ? "" : " It loses “\(model.drive.name)” at once."))
     }
   }
 
@@ -109,7 +111,7 @@ private struct RowItems: View {
         .disabled(!model.status.screenReady)
       Button("Open Text Console") { openWindow(id: ConsoleWindow.id, value: model.id) }
         .disabled(!model.status.consoleReady)
-      Button("Disconnect") { model.disconnect() }
+      Button("Disconnect") { model.disconnect() }.disabled(!model.canDisconnect)
     } else {
       Button("Connect") {
         library.selection = model.id
@@ -129,7 +131,7 @@ struct DoNotDisturbToggle: View {
   var body: some View {
     Toggle("Do Not Disturb", systemImage: "moon", isOn: $model.doNotDisturb)
       .help("The app doesn't contact this computer, such as during a BIOS update")
-      .disabled(model.computer.host.isEmpty)
+      .disabled(model.computer.host.isEmpty || !model.canDisconnect)
   }
 }
 

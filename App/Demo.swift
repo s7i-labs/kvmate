@@ -43,7 +43,7 @@ final class DemoComputer: Management, @unchecked Sendable {
     status.serialOverLAN = features.contains(.console)
     status.storageRedirection = features.contains(.storage)
     status.canBootToSetup = true
-    status.bootDevices = [.network, .disk]
+    status.bootDevices = [.network, .disk, .image]
     status.canShutDown = true
     status.canRestart = true
     status.canBootToTextSetup = true
@@ -156,6 +156,42 @@ final class DemoComputer: Management, @unchecked Sendable {
 
 /// What ends when the demo turns off or restarts
 protocol DemoSession: AnyObject, Sendable { func drop() }
+
+/// Reads a disk image at a steady pace, without doing anything with it
+final class DemoDrive: RemoteDrive, @unchecked Sendable {
+  private static let pace = 6_000_000
+
+  private let size: Int
+  private let onEvent: @Sendable (DriveConnection.Event) -> Void
+  /// Everything below is used on it
+  private let queue = DispatchQueue(label: "demo-drive")
+  private var isOpen = false
+  private var bytes = 0
+
+  init(image: DiskImage, onEvent: @escaping @Sendable (DriveConnection.Event) -> Void) {
+    size = image.size
+    self.onEvent = onEvent
+  }
+
+  func start() {
+    queue.asyncAfter(deadline: .now() + 0.3) { [self] in
+      isOpen = true
+      onEvent(.connected)
+      read()
+    }
+  }
+
+  func stop() { queue.async { self.isOpen = false } }
+
+  private func read() {
+    queue.asyncAfter(deadline: .now() + 2) { [weak self] in
+      guard let self, isOpen else { return }
+      bytes = min(size, bytes + Self.pace)
+      onEvent(.read(bytes))
+      read()
+    }
+  }
+}
 
 /// A text console that shows what is typed
 final class DemoConsole: RemoteConsole, DemoSession, @unchecked Sendable {

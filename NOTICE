@@ -25,6 +25,18 @@ QuMesh, by Ben Collins
   Several features and fixes in how KVMate talks to AMT follow ideas in
   QuMesh.
 
+OpenLAMT, by Michael Mayer
+  https://github.com/Srv-02/OpenLAMT
+  Copyright 2026 Michael Mayer
+  With code from Device Management Toolkit's ui-toolkit
+  https://github.com/device-management-toolkit/ui-toolkit
+  Copyright 2023 Intel Corporation
+  Licensed under the Apache License, Version 2.0
+
+  How KVMate offers a disk image as a CD drive, in
+  AMTKit/DriveSession.swift, follows its measurements and answers where
+  they differ from MeshCommander's.
+
 Trademarks
   Intel and Intel vPro are trademarks of Intel Corporation. HP and its logos
   belong to HP Inc. and appear in pictures of an HP computer's screen, which

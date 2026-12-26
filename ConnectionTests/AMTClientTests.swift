@@ -31,7 +31,7 @@ final class AMTClientTests: XCTestCase {
     expected.storageRedirection = true
     expected.canBootToSetup = true
     expected.canBootToTextSetup = true
-    expected.bootDevices = [.network, .disk, .recovery]
+    expected.bootDevices = [.network, .disk, .recovery, .image]
     expected.canShutDown = true
     expected.canRestart = true
     expected.screenTimeout = 3

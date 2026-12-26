@@ -147,7 +147,7 @@ final class FuzzTests: XCTestCase {
       + Array("auth".utf8) + [0x14, 0, 0, 0, 4, 0, 0, 0, 0, 0x41, 0, 0, 0, 0, 0, 0, 0]
     fuzz(3000) { random in
       let service: RedirectionHandshake.Service =
-        Bool.random(using: &random) ? .screen : .serial
+        [.screen, .serial, .drive].randomElement(using: &random)!
       var handshake = RedirectionHandshake(
         service, credentials: Credentials(username: "admin", password: "x"))
       for piece in pieces(Self.damaged(good, &random), &random) { _ = try handshake.receive(piece) }
@@ -173,6 +173,39 @@ final class FuzzTests: XCTestCase {
         _ = terminal.receive(text)
         XCTAssertEqual(terminal.screen.count, Terminal.rows)
         XCTAssertTrue(terminal.screen.allSatisfy { $0.count == Terminal.columns })
+      }
+    }
+  }
+
+  func testDrive() throws {
+    let image = try DiskImage(contentsOf: try makeImage())
+    let start: [UInt8] =
+      [0x41, 0, 0, 0, 0, 0, 0, 0, 1, 0, 16, 1, 0, 0, 0, 0, 0, 0x10, 0, 0x10]
+      + [UInt8](repeating: 0, count: 10) + [0x49, 0, 0, 0, 1, 0, 0, 0, 3, 1, 0, 0, 0]
+    let codes: [UInt8] = [
+      0x00, 0x08, 0x1A, 0x23, 0x25, 0x28, 0x43, 0x46, 0x4A, 0x51, 0x52, 0x5A, 0xA8, 0xAC,
+    ]
+    fuzz(5000) { random in
+      var session = DriveSession(image: image)
+      _ = session.start()
+      var stream = start
+      for number in 2..<UInt8(8) {
+        stream += [0x50, 0, 0, 0, number, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0x10, 0]
+        stream += [codes.randomElement(using: &random)!]
+        // Small numbers, which are often inside the image
+        stream += (0..<11).map { _ in
+          Bool.random(using: &random) ? 0 : UInt8.random(in: 0...255, using: &random)
+        }
+      }
+      let bytes = Bool.random(using: &random) ? stream : Self.damaged(stream, &random)
+      for piece in pieces(bytes, &random) {
+        try session.receive(piece)
+        // At most one whole image for each command
+        for count in 0... {
+          guard let message = try session.next() else { break }
+          XCTAssertLessThan(message.count, 8192 + 64)
+          if count > 100_000 { return XCTFail("It never ends") }
+        }
       }
     }
   }

@@ -54,6 +54,11 @@ computer-check: generate
     rm -rf build/computer-check.xcresult
     TEST_RUNNER_REAL_COMPUTER=1 xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath build/computer-check.xcresult -quiet
 
+# Starts `just computer --plain` from a disk image for ARM, and waits for a text on its serial port
+image-check image text: generate
+    rm -rf build/computer-check.xcresult
+    TEST_RUNNER_REAL_COMPUTER=1 TEST_RUNNER_REAL_IMAGE={{ quote(image) }} TEST_RUNNER_REAL_IMAGE_TEXT={{ quote(text) }} xcodebuild test {{ project }} -scheme KVMate -destination 'platform=macOS' -only-testing:Tests/RealComputerTests/testStartsFromADiskImage -collect-test-diagnostics never -resultBundlePath build/computer-check.xcresult -quiet
+
 # The same with `just computer --plain --disk` and an OpenWrt image, using its serial login
 openwrt-check: generate
     rm -rf build/computer-check.xcresult
