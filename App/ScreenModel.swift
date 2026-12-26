@@ -227,7 +227,9 @@ final class ScreenModel {
       for stroke in strokes {
         lastUse = .now
         connection?.press(stroke.keys)
-        do { try await Task.sleep(for: stroke.pause) } catch { return }
+        try? await Task.sleep(for: stroke.pause)
+        // Stopping can come just after the pause ran out, when the pause itself doesn't notice
+        if Task.isCancelled { return }
         typing?.done += 1
       }
       typing = nil
