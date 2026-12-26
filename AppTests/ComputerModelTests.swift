@@ -482,7 +482,7 @@ final class ComputerModelTests: XCTestCase {
     let model = try await connected()
     model.openScreen()
     try await wait("the picture") { model.screen.phase == .live }
-    model.screen.type("aB\né")
+    model.screen.type("aB\né", as: .us)
     try await wait("the keys") { amt.withState { $0.input.count } == 6 }
     // Each is pressed and let go, and é is left out
     XCTAssertEqual(

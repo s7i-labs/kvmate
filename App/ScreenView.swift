@@ -89,6 +89,10 @@ final class RemoteScreenView: NSView, NSMenuItemValidation {
   override func keyDown(with event: NSEvent) {
     // Command stays with the Mac
     guard !event.modifierFlags.contains(.command) else { return super.keyDown(with: event) }
+    if screen.typing != nil {
+      if Key.from(macKeyCode: event.keyCode, shift: false) == Key.escape { screen.stopTyping() }
+      return
+    }
     guard screen.acceptsInput,
       let key = keysDown[event.keyCode]
         ?? Key.from(

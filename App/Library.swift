@@ -22,6 +22,8 @@ final class Library {
   @ObservationIgnored var onNews: (ComputerModel, News) -> Void = { _, _ in }
   @ObservationIgnored var watchesEvents: () -> Bool = { false }
 
+  let ownKeys: OwnKeys
+
   private let settings: UserDefaults
   private let passwords: any PasswordStore
   private let ports: AMTPorts
@@ -31,6 +33,7 @@ final class Library {
     ports: AMTPorts = AMTPorts()
   ) {
     self.settings = settings
+    ownKeys = OwnKeys(settings: settings)
     self.passwords = passwords
     self.ports = ports
     let saved = settings.data(forKey: "computers")

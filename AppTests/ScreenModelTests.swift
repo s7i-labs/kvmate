@@ -19,7 +19,6 @@ final class ScreenModelTests: XCTestCase {
     func stop() {}
     func send(key: UInt32, down: Bool) {}
     func press(_ keys: [UInt32]) {}
-    func type(_ keys: [UInt32]) {}
     func movePointer(x: Int, y: Int, buttons: UInt8) {}
   }
 
@@ -58,5 +57,104 @@ final class ScreenModelTests: XCTestCase {
     try await wait { screen.phase == .failed(SessionPhase.newCode) }
     try await Task.sleep(for: .milliseconds(50))
     XCTAssertEqual(opened, 1)
+  }
+
+  // MARK: Typing
+
+  /// Stays open, and remembers which keys it got
+  private final class Keys: RemoteScreen, @unchecked Sendable {
+    let onEvent: @Sendable (ScreenConnection.Event) -> Void
+    @MainActor var pressed: [[UInt32]] = []
+    init(_ onEvent: @escaping @Sendable (ScreenConnection.Event) -> Void) { self.onEvent = onEvent }
+    func start() { onEvent(.connected) }
+    func stop() {}
+    func send(key: UInt32, down: Bool) {}
+    func press(_ keys: [UInt32]) { MainActor.assumeIsolated { pressed.append(keys) } }
+    func movePointer(x: Int, y: Int, buttons: UInt8) {}
+  }
+
+  private func typing() async throws -> (ScreenModel, Keys) {
+    let screen = ScreenModel()
+    var keys: Keys?
+    screen.pause = { _ in .milliseconds(1) }
+    screen.start(hasSeveralDisplays: false) { onEvent in
+      let new = Keys(onEvent)
+      keys = keys ?? new
+      return new
+    }
+    try await wait { screen.phase == .live }
+    screen.type(String(repeating: "a", count: 500), as: .us)
+    XCTAssertEqual(screen.typing?.isLong, true)
+    return (screen, try XCTUnwrap(keys))
+  }
+
+  func testStopsTyping() async throws {
+    let (screen, keys) = try await typing()
+    try await wait { keys.pressed.count > 3 }
+    XCTAssertFalse(screen.acceptsInput, "The person's keys would get mixed in")
+    screen.press(Key.enter)
+    XCTAssertFalse(keys.pressed.contains([Key.enter]))
+    screen.stopTyping()
+    let count = keys.pressed.count
+    try await Task.sleep(for: .milliseconds(100))
+    XCTAssertEqual(keys.pressed.count, count)
+    XCTAssertTrue(screen.acceptsInput)
+  }
+
+  func testEscStopsTyping() async throws {
+    let (screen, keys) = try await typing()
+    let view = RemoteScreenView(screen: screen)
+    func press(_ code: UInt16) throws {
+      view.keyDown(
+        with: try XCTUnwrap(
+          NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+            keyCode: code)))
+    }
+    try press(0)
+    XCTAssertNotNil(screen.typing, "Other keys do nothing")
+    try press(53)
+    XCTAssertNil(screen.typing)
+    XCTAssertFalse(keys.pressed.contains([Key.escape]), "Esc isn't sent as well")
+  }
+
+  func testOtherThingsStopTypingToo() async throws {
+    let (viewOnly, _) = try await typing()
+    viewOnly.isViewOnly = true
+    XCTAssertNil(viewOnly.typing)
+    let (closed, keys) = try await typing()
+    keys.onEvent(.closed(.connectionLost("Closed")))
+    try await wait { closed.typing == nil }
+    try await wait { closed.phase == .live }
+    XCTAssertNil(closed.typing, "It doesn't go on after a new connection")
+  }
+
+  func testTypesOwnKeys() async throws {
+    let screen = ScreenModel()
+    var keys: Keys?
+    screen.start(hasSeveralDisplays: false) { onEvent in
+      let new = Keys(onEvent)
+      keys = new
+      return new
+    }
+    try await wait { screen.phase == .live }
+    let sequence = KeySequence(steps: [
+      .init(key: "f10", times: 3, pause: 0), .init(key: "z", control: true, pause: 0),
+    ])
+    XCTAssertEqual(sequence.title, "F10 × 3, Ctrl-Z")
+    screen.type(sequence.strokes(.german))
+    try await wait { screen.typing == nil }
+    let f10 = [Key.function(10)]
+    XCTAssertEqual(keys?.pressed, [f10, f10, f10, [Key.control, 0x79]])
+  }
+
+  func testKeepsOwnKeys() throws {
+    let suite = "own-keys-\(UUID())"
+    let settings = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { settings.removePersistentDomain(forName: suite) }
+    let keys = OwnKeys(settings: settings)
+    keys.all = [KeySequence(name: "Setup")]
+    XCTAssertEqual(OwnKeys(settings: settings).all, keys.all)
   }
 }
