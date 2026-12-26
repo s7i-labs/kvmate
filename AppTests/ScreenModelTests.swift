@@ -101,6 +101,17 @@ final class ScreenModelTests: XCTestCase {
     XCTAssertTrue(screen.acceptsInput)
   }
 
+  func testNoKeyFollowsAStop() async throws {
+    let (screen, keys) = try await typing()
+    try await wait { keys.pressed.count > 3 }
+    // The pause runs out while the main thread is busy, so the next key is due when it's stopped
+    usleep(100_000)
+    let count = keys.pressed.count
+    screen.stopTyping()
+    try await Task.sleep(for: .milliseconds(100))
+    XCTAssertEqual(keys.pressed.count, count)
+  }
+
   func testEscStopsTyping() async throws {
     let (screen, keys) = try await typing()
     let view = RemoteScreenView(screen: screen)
