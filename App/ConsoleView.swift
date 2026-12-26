@@ -42,7 +42,7 @@ struct ConsoleView: NSViewRepresentable {
     let width = ("0" as NSString).size(withAttributes: [.font: font]).width
     return CGSize(
       width: (width * CGFloat(Terminal.columns)).rounded(.up) + 38,
-      height: ConsoleTextView.lineHeight(textSize) * CGFloat(Terminal.rows) + 12)
+      height: ConsoleTextView.lineHeight(textSize) * CGFloat(Terminal.mostRows) + 12)
   }
 }
 

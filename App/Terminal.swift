@@ -22,6 +22,9 @@ struct Terminal: Sendable {
   /// What a serial line is taken to be, since it can't say otherwise
   static let columns = 80
   static let rows = 24
+  /// PC screens have one more. BIOS menus use it, and Linux on a serial line never does, so it's
+  /// there from when something is put on it until the screen is cleared.
+  static let mostRows = 25
   static let historyLimit = 2000
 
   private(set) var screen = Self.blankScreen
@@ -190,11 +193,25 @@ struct Terminal: Sendable {
 
   // MARK: Moving
 
+  private mutating func addLastRow() {
+    if screen.count == Self.mostRows { return }
+    if bottom == screen.count - 1 { bottom += 1 }
+    screen.append(Self.blankLine)
+  }
+
+  private mutating func removeLastRow() {
+    if screen.count == Self.rows { return }
+    screen.removeLast()
+    bottom = min(bottom, screen.count - 1)
+    if top >= bottom { top = 0 }
+    row = min(row, screen.count - 1)
+  }
+
   private mutating func lineFeed() {
     if row == bottom {
       scrollUp(1, from: top)
     } else {
-      row = min(row + 1, Self.rows - 1)
+      row = min(row + 1, screen.count - 1)
     }
   }
 
@@ -225,7 +242,7 @@ struct Terminal: Sendable {
   }
 
   private mutating func move(row: Int, column: Int) {
-    self.row = max(0, min(row, Self.rows - 1))
+    self.row = max(0, min(row, screen.count - 1))
     self.column = max(0, min(column, Self.columns - 1))
     isPastEdge = false
   }
@@ -286,14 +303,18 @@ struct Terminal: Sendable {
     switch command {
     case UInt8(ascii: "A"): move(row: max(row - count, row >= top ? top : 0), column: column)
     case UInt8(ascii: "B"), UInt8(ascii: "e"):
-      move(row: min(row + count, row <= bottom ? bottom : Self.rows - 1), column: column)
+      move(row: min(row + count, row <= bottom ? bottom : screen.count - 1), column: column)
     case UInt8(ascii: "C"), UInt8(ascii: "a"): move(row: row, column: column + count)
     case UInt8(ascii: "D"): move(row: row, column: column - count)
     case UInt8(ascii: "E"): move(row: row + count, column: 0)
     case UInt8(ascii: "F"): move(row: row - count, column: 0)
     case UInt8(ascii: "G"), UInt8(ascii: "`"): move(row: row, column: count - 1)
-    case UInt8(ascii: "d"): move(row: count - 1, column: column)
+    case UInt8(ascii: "d"):
+      if count == Self.mostRows { addLastRow() }
+      move(row: count - 1, column: column)
     case UInt8(ascii: "H"), UInt8(ascii: "f"):
+      // Exactly this one: programs ask for row 999 to find out how many there are
+      if count == Self.mostRows { addLastRow() }
       move(row: count - 1, column: max(1, numbers.dropFirst().first ?? 1) - 1)
     case UInt8(ascii: "J"): eraseScreen(numbers.first ?? 0)
     case UInt8(ascii: "K"): eraseLine(numbers.first ?? 0)
@@ -312,9 +333,10 @@ struct Terminal: Sendable {
     case UInt8(ascii: "X"): erase(row, column..<min(column + count, Self.columns))
     case UInt8(ascii: "m"): setStyle(numbers)
     case UInt8(ascii: "r"):
+      if numbers.dropFirst().first == Self.mostRows { addLastRow() }
       let first = count - 1
       let last = min(
-        numbers.dropFirst().first.flatMap { $0 == 0 ? nil : $0 } ?? Self.rows, Self.rows)
+        numbers.dropFirst().first.flatMap { $0 == 0 ? nil : $0 } ?? screen.count, screen.count)
       guard first < last - 1 else { return }
       (top, bottom) = (first, last - 1)
       move(row: 0, column: 0)
@@ -341,6 +363,7 @@ struct Terminal: Sendable {
       } else if !isOn, let normalScreen {
         screen = normalScreen
         self.normalScreen = nil
+        (top, bottom) = (0, screen.count - 1)
         restore()
       }
     default: break
@@ -368,11 +391,12 @@ struct Terminal: Sendable {
   }
 
   private mutating func eraseScreen(_ what: Int) {
+    if what == 2 || (what == 0 && row == 0 && column == 0) { removeLastRow() }
     let rows: Range<Int>
     switch what {
-    case 0: rows = row + 1..<Self.rows
+    case 0: rows = row + 1..<screen.count
     case 1: rows = 0..<row
-    case 2: rows = 0..<Self.rows
+    case 2: rows = 0..<screen.count
     default: return
     }
     if what < 2 { eraseLine(what) }

@@ -55,6 +55,8 @@ nav { display: flex; gap: 0.5rem; margin-right: -0.75rem; }
 nav a { padding: 0.5rem 0.75rem; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; text-decoration: none; }
 nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
 nav a[aria-current] { color: var(--ink); }
+/* One line on a phone */
+@media (max-width: 420px) { nav { gap: 0.25rem; margin-right: -0.4rem; } nav a { padding-inline: 0.4rem; } }
 
 main { flex: 1; padding-block: clamp(2rem, 8vh, 4rem); overflow-wrap: break-word; }
 
