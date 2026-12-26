@@ -135,6 +135,7 @@ h2 span { display: inline-block; color: var(--ink-faint); }
 .step { display: grid; gap: 2rem; align-items: center; margin-top: clamp(4rem, 8vw, 6rem); }
 .home .step h3 { margin-bottom: 0.75rem; font-size: clamp(1.4rem, 2.6vw, 1.85rem); line-height: 1.15; letter-spacing: -0.02em; }
 .step .window { max-width: 30rem; margin-inline: auto; }
+.step .drawing { display: block; width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: 10px; }
 .step p { max-width: 34rem; margin: 0; font-size: 1.0625rem; }
 .step p + p { margin-top: 0.85rem; }
 .connect { grid-column: 1 / -1; }

@@ -22,3 +22,5 @@ both. The other three are typical screens, not pictures of a real one.
 
 `public/more/` has the drawings under "More features". The words in `find.svg`, `copy.svg`, `hardware.svg` and `display.svg` come
 from the app; the computers are examples.
+
+`public/disk-image.svg` is drawn from Alpine Linux starting on a real HP. Its bar copies App/DriveBar.swift, so change both.
