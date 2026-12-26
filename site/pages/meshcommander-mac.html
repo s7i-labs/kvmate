@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="MeshCommander is no longer supported. Which apps for Intel AMT run on a Mac today, how they differ, and how to move your list of computers to KVMate.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="canonical" href="https://kvmate.s7i.dev/meshcommander-mac">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1F1F22" media="(prefers-color-scheme: dark)">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="KVMate">
+    <meta property="og:title" content="MeshCommander on a Mac: what to use now">
+    <meta property="og:description" content="MeshCommander is no longer supported. Which apps for Intel AMT run on a Mac today, how they differ, and how to move your list of computers to KVMate.">
+    <meta property="og:url" content="https://kvmate.s7i.dev/meshcommander-mac">
+    <meta property="og:image" content="https://kvmate.s7i.dev/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="KVMate: a Mac remote for computers with Intel AMT">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="/style.css">
+    <title>MeshCommander on a Mac: what to use now</title>
+  </head>
+  <body>
+    <!-- For people looking for MeshCommander on a Mac. Say plainly which app is ours, and what it lacks. -->
+    <header>
+      <a class="mark" href="/"><img src="/icon.svg" width="24" height="24" alt="">KVMate</a>
+      <nav aria-label="Main"><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="https://github.com/s7i-labs/kvmate">Source</a></nav>
+    </header>
+    <main>
+      <h1>MeshCommander on a Mac: what to use now</h1>
+      <p>MeshCommander controls computers with Intel AMT, the KVM built into many business PCs. Its page now says <a href="https://github.com/Ylianst/MeshCommander">Intel has discontinued support for it</a>. These apps do the same job on a Mac today.</p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li><strong><a href="/">KVMate</a></strong> is ours. It's a free, open source Mac app that began as a port of MeshCommander. It needs macOS 15 or later.</li>
+        <li><strong><a href="https://github.com/benmcollins/QuMesh">QuMesh</a></strong> is a free app for Mac, Windows and Linux, so it suits you if you use more than one.</li>
+        <li><strong><a href="https://github.com/snibbo71/MeshCommander">MeshCommander for Apple Silicon</a></strong> is the original, packaged for newer Macs by a volunteer. Choose it if you want what you already know.</li>
+        <li><strong><a href="https://github.com/Ylianst/MeshCentral">MeshCentral</a></strong> is from MeshCommander's maker. It runs on a server of your own, and you use it in a browser. It suits many computers.</li>
+      </ul>
+
+      <h2>What KVMate has</h2>
+      <ul>
+        <li>The remote screen, with keyboard and mouse, including in BIOS setup</li>
+        <li>Turning the computer on and off, and restarting it into BIOS setup</li>
+        <li>A text console, over Serial over LAN</li>
+        <li>Hardware details, the event log, and AMT's own settings</li>
+        <li>Copying text off the remote screen</li>
+      </ul>
+      <p>It can't start a computer from a disk image on your Mac, which MeshCommander calls IDE-R. If you need that, keep MeshCommander for it.</p>
+
+      <h2>Move your computers to KVMate</h2>
+      <ol>
+        <li>In MeshCommander, save your computers to a file, without a password.</li>
+        <li>In KVMate, choose Import from MeshCommander in the File menu.</li>
+        <li>Connect to each computer and type its AMT password. Passwords aren't imported.</li>
+      </ol>
+      <p>The first time you connect, KVMate asks whether to trust the computer's certificate. It warns you if the certificate ever changes.</p>
+
+      <h2>Get KVMate</h2>
+      <p>With <a href="https://brew.sh">Homebrew</a>, paste this into Terminal, or <a href="https://releases.kvmate.s7i.dev/kvmate/stable/KVMate.dmg">download the app</a>.</p>
+      <p class="brew"><code>brew install --cask <span>s7i-labs/tap/kvmate</span></code></p>
+      <p>New to AMT? <a href="/setup">Set it up, with pictures</a></p>
+    </main>
+    <footer>
+      <p>© 2026 S7I Labs LLC. Intel and Intel vPro are trademarks of Intel Corporation, and HP is a trademark of HP Inc. KVMate isn't made or endorsed by either.</p>
+      <p><a href="/setup">Set up AMT</a> <a href="/privacy">Privacy</a> <a href="mailto:admin@s7i.dev">admin@s7i.dev</a></p>
+    </footer>
+  </body>
+</html>
